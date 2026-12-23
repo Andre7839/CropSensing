@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crop sensing lab</title>
+<meta name="claude:search" content="A planning tool for thermal and multispectral crop sensing from a UAV, a ground robot or a sensor fixed on the ground. Users pick the platform, the sensor (MicaSense Altum, Altum-PT or Apogee infrared radiometers), its height, angle and facing, the crop (field or tree rows with height, LAI or cover, row spacing and water status) and the field location and time. It returns when to fly, footprint and pixel size, and how distance, angle, orientation and resolution bias the readings, with separate tabs for thermal bias from pixel size and thermal atmospheric and emissivity correction.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--sl:light-dark(#5b6672,#9aa6b2);--ln:light-dark(#e3e7eb,#262d35);--pan:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--acc:light-dark(#d9480f,#ff8a4c);--tl:light-dark(#127a7a,#3cc6c6);--f:Manrope,system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em}h2{font-size:clamp(22px,3vw,28px)}h3{font-size:16px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}.sl{color:var(--sl)}.sm{font-size:13.5px}
+button,select,input{font-family:var(--f)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:18px 0 8px}header h1{font-size:clamp(30px,4.6vw,44px);font-weight:800;letter-spacing:-.02em;margin:0}
+header p{margin:.3em 0 0;max-width:72ch;color:var(--sl);font-size:15px}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln)}
+nav.tabs .wrap{display:flex;gap:2px;overflow-x:auto}
+nav.tabs button{flex:none;font:600 15px var(--f);background:none;border:0;border-bottom:3px solid transparent;color:var(--sl);padding:12px;min-height:46px;cursor:pointer}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+section.tab{padding-top:18px;padding-bottom:34px}section.tab[hidden]{display:none}
+.chip{font:600 14px var(--f);border:1px solid var(--ln);background:var(--bg);color:var(--ink);border-radius:22px;padding:8px 13px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--acc)}.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.seg[hidden]{display:none}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin:3px 0}.row[hidden]{display:none}
+.row label{font-size:14px;font-weight:600}.row output{font:700 14px var(--f);font-variant-numeric:tabular-nums}
+.row input{grid-column:1/3;width:100%;height:30px;accent-color:var(--acc)}
+select,input[type=number],input[type=date]{font-size:16px;padding:8px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+.lbl{display:block;font-size:13px;color:var(--sl);font-weight:600;margin-top:6px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px}
+.cbx{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px}.cbx input{width:20px;height:20px;accent-color:var(--acc)}
+details.more summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--sl);min-height:40px;display:flex;align-items:center}
+.key{display:flex;flex-wrap:wrap;gap:10px 20px;margin:10px 0}.key div{line-height:1.1}
+.key b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.key .hi{background:var(--y);color:#101418;padding:8px 12px;border-radius:4px}.key span{font-size:13px;color:var(--sl)}.key .hi span{color:#3b3b2a}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.bar i{display:block;height:14px;border-radius:2px;border:1px solid rgba(0,0,0,.15)}.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+svg.ch{width:100%;height:230px;display:block;overflow:visible}svg.ch circle.hp{fill:transparent;cursor:crosshair}svg.ch circle.hp:hover{fill:var(--c)}svg.ch text{font:12.5px var(--f);fill:var(--sl)}
+canvas.fig{width:100%;display:block;border-radius:6px;background:var(--pan)}
+.note{font-size:14px;color:var(--sl);max-width:70ch}
+.warn{font-size:14px;margin:6px 0}.warn p{margin:.3em 0}
+table.t{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}table.t td,table.t th{border-bottom:1px solid var(--ln);padding:6px 4px;text-align:left}table.t th{color:var(--sl);font-weight:600}
+</style>
+<header><div class="wrap">
+<h1>Crop sensing lab</h1>
+<p>Set up a thermal or multispectral sensor on a UAV, a ground robot or a fixed mount, describe the crop and the field, and see when to measure and how distance, angle, facing and pixel size bias the reading. UCD Advanced Irrigation Lab.</p>
+</div></header>
+<nav class="tabs" aria-label="Sections"><div class="wrap" role="tablist">
+<button role="tab" data-t="main" aria-selected="true">1 · Set up and results</button>
+<button role="tab" data-t="res" aria-selected="false">2 · Thermal bias from pixel size</button>
+<button role="tab" data-t="atm" aria-selected="false">3 · Thermal correction</button>
+<button role="tab" data-t="light" aria-selected="false">4 · Light and timing</button>
+<button role="tab" data-t="gloss" aria-selected="false">5 · Glossary</button>
+<button role="tab" data-t="learn" aria-selected="false">6 · Teaching module</button>
+</div></nav>
+
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:26px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.step{background:var(--pan);border-radius:8px;padding:12px 14px;margin:0 0 12px}
+.step h3{font-size:15px;margin:0 0 6px}.step h3 span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;margin-right:6px}
+.res-block{border-top:1px solid var(--ln);padding-top:14px;margin-top:14px}
+.pics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:620px){.pics{grid-template-columns:minmax(0,1fr)}}
+.tl{display:flex;height:30px;border-radius:5px;overflow:hidden;margin:6px 0 2px;position:relative}.tl i{display:block;height:100%}
+.tlax{display:flex;justify-content:space-between;font-size:12px;color:var(--sl)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--sl);margin:6px 0}.lg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.mrow{display:grid;grid-template-columns:2.6em minmax(0,1fr) 12.5em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.mrow .tr{position:relative;height:16px;background:var(--pan);border-radius:3px;overflow:hidden}.mrow .tr i{position:absolute;top:0;bottom:0;border-radius:2px}.mrow em{font-style:normal;font-variant-numeric:tabular-nums}
+.heatw{overflow-x:auto}table.heat{border-collapse:collapse;font:12px var(--f);font-variant-numeric:tabular-nums;margin:4px 0}
+table.heat th{font-weight:600;color:var(--sl);padding:3px 5px;white-space:nowrap}table.heat thead th{text-align:center}
+table.heat tbody th,table.heat thead th:first-child{text-align:right;position:sticky;left:0;background:var(--bg);z-index:1}
+table.heat td{text-align:center;padding:5px 3px;min-width:40px;border:1px solid var(--bg)}table.heat td.cur{outline:3px solid var(--ink);outline-offset:-3px;font-weight:800}
+.dec{background:var(--pan);border-left:6px solid #3aa655;border-radius:6px;padding:12px 14px;margin:0 0 10px}.dec h3{margin:0 0 6px;font-size:18px}.dec ul{margin:6px 0 0;padding-left:20px}.dec li{margin:3px 0}.dec .big{font-size:24px;font-weight:800;margin:2px 0}
+.split2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}@media(max-width:760px){.split2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="tab wrap" id="t-main">
+<div class="layout">
+<div>
+<div class="step"><h3><span>1</span>Platform</h3>
+<div class="seg" data-g="plt"><button class="chip" data-v="uav" aria-pressed="true">UAV</button><button class="chip" data-v="robot" aria-pressed="false">Ground robot</button><button class="chip" data-v="fixed" aria-pressed="false">Fixed on the ground</button></div>
+<p class="sm sl" id="pltTxt" style="margin:0"></p>
+</div>
+
+<div class="step"><h3><span>2</span>Sensor</h3>
+<label class="lbl" for="sens">Type of sensor</label><select id="sens"></select>
+<p class="sm sl" id="sensTxt" style="margin:4px 0 0"></p>
+<div class="row" style="margin-top:6px"><label for="dist" id="l_dist">Height</label><output id="dist_o"></output><input type="range" id="dist" min="0" max="1" step="0.005" value="0.5"></div>
+<div class="row"><label for="tilt">Angle from vertical</label><output id="tilt_o"></output><input type="range" id="tilt" min="0" max="80" step="1" value="0"></div>
+<div class="row"><label for="face" id="l_face">Sensor faces</label><output id="face_o"></output><input type="range" id="face" min="0" max="359" step="1" value="0"></div>
+<div class="row" id="r_pos"><label for="pos">Sensor above</label><output id="pos_o"></output><input type="range" id="pos" min="-0.5" max="0.5" step="0.01" value="0"></div>
+<div class="row" id="r_cha"><label for="cha">Custom half-angle FOV (°)</label><output id="cha_o"></output><input type="range" id="cha" min="2" max="45" step="0.5" value="20"></div>
+<details class="more" id="mv"><summary id="mvSum">Flight settings</summary>
+<div class="row"><label for="spd" id="l_spd">Speed (m/s)</label><output id="spd_o"></output><input type="range" id="spd" min="0.2" max="15" step="0.1" value="5"></div>
+<div class="row" id="r_fo"><label for="fo">Front overlap</label><output id="fo_o"></output><input type="range" id="fo" min="50" max="90" step="1" value="80"></div>
+<div class="row" id="r_so"><label for="so">Side overlap</label><output id="so_o"></output><input type="range" id="so" min="50" max="90" step="1" value="75"></div>
+<div class="row"><label for="ci" id="l_ci">Time between captures (s)</label><output id="ci_o"></output><input type="range" id="ci" min="0.2" max="5" step="0.1" value="1"></div>
+</details>
+</div>
+
+<div class="step"><h3><span>3</span>Land cover</h3>
+<div class="seg" data-g="lc"><button class="chip" data-v="field" aria-pressed="true">Field crop</button><button class="chip" data-v="tree" aria-pressed="false">Tree crop</button></div>
+<div class="row"><label for="S">Row spacing</label><output id="S_o"></output><input type="range" id="S" min="0.15" max="10" step="0.01" value="1.52"></div>
+<div class="row"><label for="hh">Plant height</label><output id="hh_o"></output><input type="range" id="hh" min="0.1" max="10" step="0.05" value="0.6"></div>
+<div class="row" id="r_hb"><label for="hb">Height of canopy base (trunk)</label><output id="hb_o"></output><input type="range" id="hb" min="0.2" max="4" step="0.05" value="1"></div>
+<div class="seg" data-g="cm"><button class="chip" data-v="lai" aria-pressed="true">Set LAI</button><button class="chip" data-v="cov" aria-pressed="false">Set canopy cover</button></div>
+<div class="row" id="r_lai"><label for="lai">Leaf area index</label><output id="lai_o"></output><input type="range" id="lai" min="0.2" max="6" step="0.1" value="2.6"></div>
+<div class="row" id="r_cov"><label for="cov">Canopy cover</label><output id="cov_o"></output><input type="range" id="cov" min="0.05" max="0.95" step="0.01" value="0.7"></div>
+<div class="row"><label for="ws">Water status</label><output id="ws_o"></output><input type="range" id="ws" min="0" max="1" step="0.01" value="0.2"></div>
+<div class="row"><label for="rdir">Row direction (also drag the rows on the compass)</label><output id="rdir_o"></output><input type="range" id="rdir" min="0" max="179" step="1" value="0"></div>
+<p class="sm sl" id="crop" style="margin:6px 0 0"></p>
+</div>
+
+<div class="step"><h3><span>4</span>Field and time</h3>
+<label class="lbl" for="loc">Location</label><select id="loc"></select>
+<div class="g2"><div><label class="lbl" for="lat">Latitude (°N)</label><input type="number" id="lat" step="0.01" min="-66" max="66" value="38.54"></div><div><label class="lbl" for="lon">Longitude (°E)</label><input type="number" id="lon" step="0.01" min="-180" max="180" value="-121.74"></div>
+<div><label class="lbl" for="date">Date</label><input type="date" id="date" value="2026-07-15"></div><div><label class="lbl" for="tz">UTC offset (h)</label><input type="number" id="tz" step="0.5" min="-12" max="14" value="-7"></div></div>
+<div class="row" style="margin-top:6px"><label for="clk">Local time</label><output id="clk_o"></output><input type="range" id="clk" min="5" max="21" step="0.25" value="13"></div>
+<div class="row"><label for="ta">Air temperature</label><output id="ta_o"></output><input type="range" id="ta" min="5" max="45" step="0.5" value="33"></div>
+<div class="row"><label for="rh">Relative humidity</label><output id="rh_o"></output><input type="range" id="rh" min="5" max="100" step="1" value="35"></div>
+<p class="sm sl" id="sunTxt" style="margin:6px 0 0"></p>
+</div>
+</div>
+
+<div>
+<h2 id="resH">Results</h2>
+<div class="res-block" id="b_uav" style="border-top:0;margin-top:0;padding-top:0">
+<div class="dec" id="decBox"></div>
+<div class="rec" id="recWrap"><h3>Flight plan for this window</h3><div class="recg"><svg id="compass" viewBox="0 0 220 240" role="img" aria-label="Compass with sun direction, flight lines and rows"></svg><div><div class="key" id="recKey"></div><ul id="recList"></ul>
+</div></div></div>
+<div class="tl" id="tl"></div><div class="tlax"><span>5:00</span><span>9:00</span><span>13:00</span><span>17:00</span><span>21:00</span></div>
+<p class="sm" id="unevTxt" style="margin:4px 0 0"></p><div class="lg"><span style="--c:#2a2f36">night</span><span style="--c:#b9c1ca">sun too low</span><span style="--c:#6b7fa6">uneven: shadow side too dark</span><span style="--c:#e07b39">uneven: hotspot side too bright</span><span style="--c:#9a8fb8">uneven: side edges</span><span style="--c:#f2c94c">hotspot inside the image</span><span style="--c:#3aa655">recommended</span></div>
+<details class="more"><summary>Decision settings</summary>
+<div class="row"><label for="minEl">Minimum sun elevation</label><output id="minEl_o"></output><input type="range" id="minEl" min="15" max="50" step="1" value="30"></div>
+<div class="row"><label for="tol">Largest change allowed between image centre and edge</label><output id="tol_o"></output><input type="range" id="tol" min="5" max="60" step="1" value="35"></div>
+<label class="cbx"><input type="checkbox" id="allowHot"> Accept the hotspot inside the image (very high overlap and BRDF correction planned)</label>
+</details>
+<h3 style="margin-top:12px">Change between image centre and edge through the day</h3>
+<svg class="ch" id="sprCh" aria-label="Within-image reflectance change through the day"></svg>
+<p class="sm sl" id="sprTxt"></p>
+<h3 style="margin-top:12px">Band reflectance at nadir through the day (% of solar noon)</h3>
+<svg class="ch" id="bandCh" aria-label="Reflectance of each band through the day"></svg>
+<h3 style="margin-top:12px">Recommended windows through the year</h3>
+<div id="year"></div>
+<h3 style="margin-top:12px">NDVI by time of day and camera tilt</h3>
+<div class="heatw"><table class="heat" id="ndHeat" aria-label="NDVI by time of day and camera tilt"></table></div>
+<p class="sm sl" id="ndTxt"></p>
+<h3 style="margin-top:12px">Flight plan</h3>
+<div class="key" id="kFlight"></div><div class="warn" id="wFlight"></div>
+</div>
+
+<div class="key" id="kNow"></div>
+<div class="seg" data-g="look"><button class="chip" data-v="nat" aria-pressed="true">Natural colour</button><button class="chip" data-v="th" aria-pressed="false">Thermal view</button></div>
+<div class="pics">
+<figure style="margin:0"><canvas class="fig" id="xsec" height="300" aria-label="Cross-section of the crop rows with the sensor"></canvas><figcaption class="sl sm">Across the rows</figcaption></figure>
+<figure style="margin:0"><canvas class="fig" id="top" height="300" aria-label="Top view with the sensor footprint"></canvas><figcaption class="sl sm" id="topCap">Top view</figcaption></figure>
+</div>
+<div class="key" id="kFoot"></div>
+<div class="warn" id="wFoot"></div>
+
+<div class="res-block" id="b_apo"><h3>Footprint on the canopy, Apogee method</h3><table class="t" id="apoT"></table><p class="sm sl" id="apoTxt"></p></div>
+
+<div class="res-block">
+<h3 id="biasH">How the reading is biased</h3>
+<div class="split2">
+<div><h3 class="sm" id="c1h"></h3><svg class="ch" id="c1"></svg></div>
+<div><h3 class="sm" id="c2h"></h3><svg class="ch" id="c2"></svg></div>
+</div>
+<div id="edgeBox"></div>
+<p class="sm" id="biasTxt"></p>
+</div>
+<p class="note">Hotspot modelled as a wide, gradual peak (Laplace-type decay, about 17° scale), in line with UAV observations over orchards and vineyards (Jafarbiglu and Pourreza 2023). Teaching model: rows of porous canopy (half-ellipse mounds for field crops, ellipses on trunks for trees) with sunlit and shaded leaves and soil, radiance at 10.5 µm, typical band reflectances and a hotspot term. Radiometer footprints hold 98% of the signal inside the half-angle. Apogee footprint dimensions follow Apogee's spreadsheet. Check sensor specifications before use.</p>
+</div>
+</div>
+</section>
+
+<section class="tab wrap" id="t-res" hidden>
+<h2>Thermal bias from spatial resolution</h2>
+<div class="split2">
+<div>
+<canvas class="fig" id="map" height="520" aria-label="Synthetic field aggregated to the chosen pixel size"></canvas>
+<div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sl);margin:6px 0"><span id="lgLo"></span><canvas id="lgBar" width="300" height="12" style="flex:1;height:12px"></canvas><span id="lgHi"></span></div>
+<p class="sl sm">Synthetic 400 m farm at 0.25 m with the crop from step 3: a well-watered block (west), a drier block (north-east), a young planting (south-east), a wet spot, and alfalfa, fallow, a road and an orchard around it. Tap the map to move the zoom box.</p>
+</div>
+<div>
+<div class="seg" data-g="ps" id="psChips"></div>
+<div class="key" id="resKey"></div>
+<canvas class="fig" id="inset" height="260" aria-label="Zoomed 30 m window"></canvas>
+<p class="sl sm" id="insetTxt"></p>
+</div>
+</div>
+<div class="split2" style="margin-top:12px">
+<div><h3>Field statistics against pixel size</h3><svg class="ch" id="rc1"></svg></div>
+<div><h3>Pixels over the crop field</h3><svg class="ch" id="rc2"></svg></div>
+</div>
+<p class="note">Below the row spacing, pixels can be pure canopy or pure soil. As pixels grow every pixel mixes canopy with hot soil, stress patches blur, and pixels on field edges take in roads or neighbouring land. Mask soil pixels before computing canopy temperature or a stress index.</p>
+</section>
+
+<section class="tab wrap" id="t-atm" hidden>
+<h2>Thermal correction: air, distance and emissivity</h2>
+<div class="split2">
+<div>
+<div class="key" id="atmKey"></div>
+<div id="atmBars"></div>
+<svg class="ch" id="atmChart"></svg>
+<p class="note">The sensor gets radiance emitted by the target, sky radiance reflected by it, and radiance emitted by the air along the path, which also absorbs part of the target signal. Air temperature and humidity come from step 4; the target is the leaf temperature of the crop in step 3.</p>
+</div>
+<div>
+<div class="row"><label for="adist">Distance to the target (m)</label><output id="adist_o"></output><input type="range" id="adist" min="-0.3" max="2.5" step="0.01" value="1.78"></div>
+<button class="chip" id="useDist">Use the distance from step 2</button>
+<div class="row" style="margin-top:8px"><label for="eset">Emissivity set in the sensor</label><output id="eset_o"></output><input type="range" id="eset" min="0.88" max="1" step="0.005" value="1"></div>
+<div class="row"><label for="etar">True target emissivity</label><output id="etar_o"></output><input type="range" id="etar" min="0.9" max="1" step="0.005" value="0.985"></div>
+<label class="cbx"><input type="checkbox" id="acor"> Correct for the air (known air temperature, humidity and distance)</label>
+<label class="cbx"><input type="checkbox" id="rcor"> Use the real sky temperature for reflected radiance</label>
+</div>
+</div>
+</section>
+
+<section class="tab wrap" id="t-light" hidden>
+<h2>Light and timing for multispectral mapping</h2>
+<style>
+.lx{max-width:860px}.lx p,.lx li{max-width:72ch}.lx h3{font-size:17px;margin:22px 0 6px}
+.lx .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin:10px 0}
+.lx figure{margin:0;border:1px solid var(--ln);border-radius:8px;padding:10px}.lx figcaption{font-size:13.5px;color:var(--sl);margin-top:6px}
+.lx svg{width:100%;height:auto;display:block}.lx svg text{fill:var(--ink);font:500 13px Manrope,system-ui,sans-serif}.lx svg text.s{fill:var(--sl);font-weight:400;font-size:12px}
+.lx table{border-collapse:collapse;font-size:14px;width:100%}.lx th,.lx td{border-bottom:1px solid var(--ln);padding:6px 6px;text-align:right;white-space:nowrap}.lx th:first-child,.lx td:first-child,.lx td.v{text-align:left}
+.lx .tw{overflow-x:auto}.lx td.v{white-space:normal;min-width:120px}.lx tr.now td{font-weight:800}
+.lx .rank li{margin:6px 0}.lx .ex{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+</style>
+<div class="lx">
+<p>A multispectral photo is only useful for mapping if it looks the same from edge to edge. Three things spoil that through the day: even shade in the early morning, a bright edge in the late morning, and the hotspot inside the photo around midday. This page explains each one and shows them for your site and date.</p>
+
+<h3>One photo has a dark side and a bright side</h3>
+<div class="figs">
+<figure><svg viewBox="0 0 380 320" role="img" aria-label="One drone photo has a dark side facing the sun and a bright side with the sun behind the camera"><circle cx="48" cy="52" r="15" fill="#EF9F27"/><text class="s" x="48" y="86" text-anchor="middle">sun</text><line x1="66" y1="62" x2="96" y2="84" stroke="#EF9F27" stroke-width="1.5" stroke-dasharray="4 3"/><line x1="66" y1="68" x2="88" y2="104" stroke="#EF9F27" stroke-width="1.5" stroke-dasharray="4 3"/><rect x="176" y="48" width="28" height="12" rx="3" fill="#5E5E5E"/><line x1="164" y1="46" x2="216" y2="46" stroke="#5E5E5E" stroke-width="2"/><text class="s" x="214" y="62">drone camera</text><line x1="190" y1="62" x2="104" y2="196" stroke="#878787"/><line x1="190" y1="62" x2="276" y2="196" stroke="#878787"/><line x1="190" y1="62" x2="190" y2="196" stroke="#878787" stroke-width=".8" stroke-dasharray="3 3"/><rect x="40" y="214" width="300" height="6" fill="#BA7517" opacity=".5"/><path d="M 86 214 A 20 20 0 0 1 106 194 L 106 214 Z" fill="#97C459"/><path d="M 106 194 A 20 20 0 0 1 126 214 L 106 214 Z" fill="#27500A"/><path d="M 128 214 A 20 20 0 0 1 148 194 L 148 214 Z" fill="#97C459"/><path d="M 148 194 A 20 20 0 0 1 168 214 L 148 214 Z" fill="#27500A"/><path d="M 170 214 A 20 20 0 0 1 190 194 L 190 214 Z" fill="#97C459"/><path d="M 190 194 A 20 20 0 0 1 210 214 L 190 214 Z" fill="#27500A"/><path d="M 212 214 A 20 20 0 0 1 232 194 L 232 214 Z" fill="#97C459"/><path d="M 232 194 A 20 20 0 0 1 252 214 L 232 214 Z" fill="#27500A"/><path d="M 254 214 A 20 20 0 0 1 274 194 L 274 214 Z" fill="#97C459"/><path d="M 274 194 A 20 20 0 0 1 294 214 L 274 214 Z" fill="#27500A"/><text class="s" x="40" y="146">sees the</text><text class="s" x="40" y="162">shaded side</text><text class="s" x="340" y="146" text-anchor="end">sees the</text><text class="s" x="340" y="162" text-anchor="end">sunlit side</text><defs><linearGradient id="phg" x1="0" x2="1"><stop offset="0" stop-color="#444"/><stop offset="1" stop-color="#D1D1D1"/></linearGradient></defs><text class="s" x="190" y="238" text-anchor="middle">the photo you get</text><rect x="60" y="244" width="260" height="30" rx="4" fill="url(#phg)"/><text class="s" x="60" y="292">darker edge (facing the sun)</text><text class="s" x="320" y="310" text-anchor="end">brighter edge (sun behind camera)</text></svg><figcaption>Each plant is like a ball lit from one side. Near the edge of the photo that faces the sun, the camera sees the shaded side of the plants. Near the other edge, the sun is behind the camera and it sees the lit side.</figcaption></figure>
+<figure><svg viewBox="0 0 380 320" role="img" aria-label="The hotspot moves toward and into the photo as the sun climbs"><text x="40" y="40">9:00, sun 33° high</text><text class="s" x="40" y="58">hotspot far outside: fairly even photo</text><rect x="60" y="68" width="32" height="26" fill="#5E5E5E"/><rect x="92" y="68" width="31" height="26" fill="#656565"/><rect x="123" y="68" width="31" height="26" fill="#6C6C6C"/><rect x="154" y="68" width="31" height="26" fill="#747474"/><rect x="185" y="68" width="31" height="26" fill="#7C7C7C"/><rect x="60" y="68" width="156" height="26" fill="none" stroke="#878787" stroke-width=".5"/><circle cx="296" cy="81" r="8" fill="#EF9F27"/><line x1="216" y1="109" x2="286" y2="109" stroke="#878787" stroke-width=".5" stroke-dasharray="3 3"/><text x="40" y="128">11:00, sun 56° high</text><text class="s" x="40" y="146">hotspot just past the edge: one side glows</text><rect x="60" y="156" width="32" height="26" fill="#555"/><rect x="92" y="156" width="31" height="26" fill="#787878"/><rect x="123" y="156" width="31" height="26" fill="#9A9A9A"/><rect x="154" y="156" width="31" height="26" fill="#BDBDBD"/><rect x="185" y="156" width="31" height="26" fill="#E6E6E6"/><rect x="60" y="156" width="156" height="26" fill="none" stroke="#878787" stroke-width=".5"/><circle cx="230" cy="169" r="8" fill="#EF9F27"/><text x="40" y="216">13:00, sun 73° high</text><text class="s" x="40" y="234">hotspot inside the photo: bright patch</text><rect x="60" y="244" width="32" height="26" fill="#8A8A8A"/><rect x="92" y="244" width="31" height="26" fill="#A0A0A0"/><rect x="123" y="244" width="31" height="26" fill="#C4C4C4"/><rect x="154" y="244" width="31" height="26" fill="#F2F2F2"/><rect x="185" y="244" width="31" height="26" fill="#CFCFCF"/><rect x="60" y="244" width="156" height="26" fill="none" stroke="#878787" stroke-width=".5"/><circle cx="172" cy="257" r="8" fill="#EF9F27"/><text class="s" x="60" y="300">facing sun</text><text class="s" x="216" y="300" text-anchor="end">sun behind</text><circle cx="250" cy="296" r="6" fill="#EF9F27"/><text class="s" x="262" y="300">hotspot</text></svg><figcaption>The hotspot is the point straight in line with the sun and the camera, where plants hide their own shadows. As the sun climbs it moves toward the photo, first brightening one edge and then entering the frame. Davis, 15 July.</figcaption></figure>
+</div>
+<p>The tool compares the centre of one photo with its edges, in the same photo at the same moment. With 75 to 80% overlap the same plant appears near the centre of one photo and near the bright edge of the next, so it gets different values. The stitching software blends them, and the mosaic shows stripes or patches that are not in the crop. Changes between photos over the flight (the sun climbing, passing clouds) are a separate issue that the light sensor on the drone corrects.</p>
+
+<h3>Morning shade and vegetation indices</h3>
+<ul>
+<li>Shaded leaves lose more red than NIR, because NIR passes through and scatters between leaves while red is absorbed. Red falls faster, so NDVI rises in shade.</li>
+<li>Shadows also cover the soil between rows, so the canopy looks denser than it is.</li>
+<li>NDVI is a ratio, so it cancels an even dimming of the light, but not this change in the balance between red and NIR.</li>
+<li>Shadow follows the rows. With north–south rows and morning sun from the east, the west side of each row and the inter-row are shaded, and the two sides of one row can differ more than healthy and stressed plants.</li>
+<li>For the mosaic itself, shaded areas are dark and low in texture, and blue and red there are only a few percent reflectance, close to the sensor's noise. Long shadows of trees, poles and field edges cross the crop, and the light sensor is less reliable with low sun. Mornings are often calm, though, so leaves move less and photos match better.</li>
+</ul>
+
+<h3>Which problem does the most damage</h3>
+<ol class="rank">
+<li>The hotspot inside the photo is the worst. Each photo gets a bright patch at a different place on the ground, and neither the reflectance panel nor the light sensor can remove it, because both correct the whole photo by one amount. NDVI drops inside the hotspot and the mosaic comes out patchy.</li>
+<li>The bright edge in late morning is the same kind of fault, milder. With high overlap the mosaic can be built mostly from photo centres, which hides much of it, but striping can remain between flight lines.</li>
+<li>Even morning shade does the least harm when mapping one field, because it shifts the whole field at once and zone patterns survive. It becomes the main problem when you compare dates or sites, need absolute values (NDVI for a model, LAI), or fly with the sun below about 30°.</li>
+</ol>
+<p>The ranking depends on the use. For within-field zoning or scouting, morning shade is the safest choice. For absolute values or comparisons between dates, a moderate bright edge is usually the lesser problem.</p>
+
+<h3>Recommended compromise</h3>
+<ul>
+<li>Fly in the last window before the hotspot enters the frame in the morning, or the first after it leaves in the afternoon, with the sun at least 35 to 40° high. The timeline in tab 1 finds it for any site and date.</li>
+<li>Use 80% front and side overlap, and choose the blending option in Metashape or Pix4D that keeps the most nadir pixels.</li>
+<li>Fly lines toward and away from the sun, so the brightness change runs along each line where overlap is highest.</li>
+<li>If the window is short, fly lower or crop to the image centre.</li>
+<li>Keep the same sun position for every survey in a season, take panel photos before and after each flight, and mask shadow pixels before computing field statistics.</li>
+<li>In winter or at high latitude, when the sun never gets high, fly near solar noon and accept some shade; the hotspot cannot reach the photo then.</li>
+</ul>
+
+<h3>Examples through the day</h3>
+<p class="sm sl" id="lxNote"></p>
+<div class="ex" id="lxBtns"><button class="chip" data-ex="0">Davis, 15 July</button><button class="chip" data-ex="1">Davis, 15 April</button><button class="chip" data-ex="2">Davis, 15 December</button><button class="chip" data-ex="3">Florence, 21 June</button><button class="chip" data-ex="4">Yuma, 15 August</button></div>
+<div class="tw"><table id="lxTab"></table></div>
+<p class="sm sl">Edge changes are the largest change in red or NIR between the photo centre and an edge at half the diagonal field of view. NDVI and red are at nadir. Red is shown as a share of its solar-noon value. Bold row: the clock time set in tab 1.</p>
+</div>
+</section>
+
+<section class="tab wrap" id="t-gloss" hidden>
+<h2>Glossary</h2>
+<style>
+.gl{max-width:860px}.gl input{font-size:16px;padding:10px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;min-height:44px;margin:4px 0 12px}
+.gl dl{margin:0}.gl dt{font-weight:800;margin-top:12px}.gl dd{margin:2px 0 0;color:var(--ink);max-width:72ch}.gl dd em{font-style:normal;color:var(--sl)}
+.gl .grp{font-size:13px;color:var(--sl);font-weight:700;margin:18px 0 0;border-bottom:1px solid var(--ln);padding-bottom:4px}
+</style>
+<div class="gl"><label class="lbl" for="glq">Search terms</label><input id="glq" type="search" placeholder="for example hotspot, GSD, emissivity"><div id="glList"></div></div>
+</section>
+
+<section class="tab wrap" id="t-learn" hidden>
+<h2>Teaching module: learn the tool by using it</h2>
+<style>
+.lm{max-width:860px}.rec{border:1px solid var(--ln);border-radius:8px;padding:12px 14px;margin:12px 0}.rec h3{margin:0 0 8px;font-size:17px}.recg{display:grid;grid-template-columns:minmax(180px,220px) 1fr;gap:14px;align-items:start}@media(max-width:560px){.recg{grid-template-columns:1fr}#compass{max-width:240px;margin:0 auto}}#compass{width:100%;height:auto}#compass text{font:700 12px Manrope,system-ui,sans-serif;fill:var(--ink)}#compass text.s{font-weight:500;fill:var(--sl)}#recList{margin:8px 0;padding-left:18px}#recList li{margin:4px 0;max-width:68ch}
+.lsn{border:1px solid var(--ln);border-radius:8px;padding:14px 16px;margin:12px 0}
+.lsn h3{font-size:17px;margin:0 0 4px}.lsn .tag{font-size:12px;color:var(--sl);font-weight:700}
+.lsn ol{margin:6px 0;padding-left:20px}.lsn .q{font-weight:700;margin:10px 0 4px}
+.lsn .opt{display:block;width:100%;text-align:left;font:15px var(--f);background:var(--pan);color:var(--ink);border:1px solid var(--ln);border-radius:6px;padding:10px 12px;margin:6px 0;min-height:44px;cursor:pointer}
+.lsn .opt.ok{border-color:#2b8a3e;background:light-dark(#e6f4ea,#173222)}.lsn .opt.no{border-color:#c92a2a;background:light-dark(#fdecec,#3a1a1a)}
+.lsn .fb{font-size:14.5px;margin-top:6px}.lsn.done{border-color:#2b8a3e}
+.score{position:sticky;top:48px;z-index:3;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--ln);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.backbtn{position:fixed;right:16px;bottom:16px;z-index:9;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+</style>
+<div class="lm">
+<p class="note">Each lesson sets the tool up for you and opens the right tab. Look at the result, come back with the "Back to lesson" button, then answer. Answers that depend on numbers are computed from the tool at the moment you press "Set it up", so they always match what you saw.</p>
+<div class="score"><b id="scTxt">0 of 0 answered</b><button class="chip" id="scReset">Start again</button></div>
+<div id="lessons"></div>
+</div>
+</section>
+<button class="chip backbtn" id="backBtn" hidden>Back to lesson</button>
+
+<footer style="border-top:1px solid var(--ln);padding:16px 0 28px;font-size:13px;color:var(--sl)"><div class="wrap">Crop sensing lab, UCD Advanced Irrigation Lab. Sensor fields of view from MicaSense and Apogee specifications; Apogee footprint geometry and recommended maximum mounting angles from Apogee's field-of-view calculator. Path transmittance after the FLIR camera model (Minkina and Dudzik 2009); sky emissivity after Brutsaert (1975).</div></footer>
+
+<script>
+{
+/* ---------- physics and helpers ---------- */
+const C1=1.191042e8,C2=1.4387752e4,LAM=10.5,D=Math.PI/180;
+const B=t=>C1/(LAM**5*(Math.exp(C2/(LAM*(t+273.15)))-1)),Bi=L=>C2/(LAM*Math.log(C1/(LAM**5*L)+1))-273.15;
+const mix=parts=>{let n=0,e=0;for(const[f,eps,t]of parts){n+=f*eps*B(t);e+=f*eps}return Bi(n/e)};
+const esat=t=>6.1078*Math.exp(17.27*t/(t+237.3)),skyT=(ta,rh)=>{const ea=esat(ta)*rh/100,em=1.24*(ea/(ta+273.15))**(1/7);return Bi(em*B(ta))};
+const h2o=(ta,rh)=>rh/100*Math.exp(1.5587+0.06939*ta-2.7816e-4*ta*ta+6.8455e-7*ta**3);
+const tauFlir=(d,ta,rh)=>{const w=Math.sqrt(h2o(ta,rh)),s=Math.sqrt(d);return 1.9*Math.exp(-s*(0.006569-0.002276*w))+(1-1.9)*Math.exp(-s*(0.01262-0.00667*w))};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),f1=v=>v.toFixed(1),f2=v=>v.toFixed(2),sg=v=>(v>=0?'+':'')+f1(v),sg2=v=>(v>=0?'+':'')+f2(v);
+const fm=x=>x<.1?(x*100).toFixed(1)+' cm':x<1?(x*100).toFixed(0)+' cm':x<10?f2(x)+' m':x.toFixed(0)+' m';
+function rng(s){return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
+const hashF=(a,b)=>{let h=(a*73856093)^(b*19349663);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+const vn=(a,y,sc)=>{const t=y/sc,i=Math.floor(t),f=t-i,u=f*f*(3-2*f);return hashF(a,i)*(1-u)+hashF(a,i+1)*u};
+const STOPS=[[0,[12,7,40]],[.2,[66,10,104]],[.4,[147,38,103]],[.6,[221,81,58]],[.8,[252,165,10]],[1,[252,255,164]]];
+const ramp=v=>{v=clamp(v,0,1);for(let i=1;i<STOPS.length;i++)if(v<=STOPS[i][0]){const[a,ca]=STOPS[i-1],[b,cb]=STOPS[i],k=(v-a)/(b-a);return ca.map((c,j)=>Math.round(c+(cb[j]-c)*k))}return STOPS[5][1]};
+const rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`,lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+const NAT={leafS:[104,158,58],leafH:[38,80,34],soilS:[178,140,98],soilH:[92,70,52],wet:[112,88,66],alf:[74,130,46],fal:[200,176,136],asp:[62,62,66],tree:[56,104,42],road:[192,164,122],bare:[172,136,96],stem:[110,130,60],trunk:[96,70,46]};
+const $=i=>document.getElementById(i),segVal=g=>g==='face'?$('face').value:document.querySelector(`.seg[data-g=${g}] [aria-pressed=true]`)?.dataset.v;
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color},ink=()=>getComputedStyle(document.body).color;
+const fit=(cv,h)=>{const r=devicePixelRatio||1,w=cv.clientWidth||600;cv.width=w*r;cv.height=h*r;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);return[c,w,h]};
+const bar=(n,v,c,txt)=>`<div class="bar"><span>${n}</span><i style="width:${clamp(v,0,1)*100}%;background:${c}"></i><em>${txt??(v*100).toFixed(0)+'%'}</em></div>`;
+const hhmm=h=>{h=((h%24)+24)%24;const m=Math.round(h*60);return`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`};
+
+/* ---------- sun and time ---------- */
+const doyOf=ds=>{const d=new Date(ds+'T12:00:00Z');return Math.floor((d-Date.UTC(d.getUTCFullYear(),0,0))/864e5)};
+const eot=doy=>{const b=2*Math.PI*(doy-81)/364;return 9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b)};
+function sunGen(lat,doy,h){const la=lat*D,dec=23.45*Math.sin(2*Math.PI*(284+doy)/365)*D,H=15*(h-12)*D,cz=Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(H);
+ const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(la)-Math.tan(dec)*Math.cos(la))/D+180;return{sz:Math.acos(clamp(cz,-1,1))/D,saz:(az+360)%360,cz:Math.max(0,cz)}}
+function tzOff(iana,ds){try{const v=new Intl.DateTimeFormat('en-US',{timeZone:iana,timeZoneName:'shortOffset'}).formatToParts(new Date(ds+'T12:00:00Z')).find(x=>x.type==='timeZoneName').value,m=v.match(/GMT([+-]\d+)(?::(\d+))?/);return m?+m[1]+Math.sign(+m[1]||1)*(+(m[2]||0))/60:0}catch(e){return null}}
+const LOCS=[['Davis, California',38.54,-121.74,'America/Los_Angeles'],['Fresno, California',36.74,-119.79,'America/Los_Angeles'],['Yuma, Arizona',32.69,-114.63,'America/Phoenix'],['Lubbock, Texas',33.58,-101.86,'America/Chicago'],['Florence, Italy',43.77,11.26,'Europe/Rome'],['Metaponto, Italy',40.37,16.80,'Europe/Rome'],['Valencia, Spain',39.47,-0.38,'Europe/Madrid'],['Custom location',null,null,null]];
+$('loc').innerHTML=LOCS.map((l,i)=>`<option value="${i}">${l[0]}</option>`).join('');
+const field=(dsOv,tzOv)=>{const lat=+$('lat').value,lon=+$('lon').value,ds=dsOv||$('date').value||'2026-07-15',tz=tzOv??+$('tz').value,doy=doyOf(ds);return{lat,lon,ds,tz,doy,toSol:c=>c+(4*(lon-15*tz)+eot(doy))/60,toClk:s=>s-(4*(lon-15*tz)+eot(doy))/60}};
+function setTz(){const l=LOCS[+$('loc').value];if(l[3]){const o=tzOff(l[3],$('date').value);if(o!=null)$('tz').value=o}}
+
+/* ---------- scene: crop, sun, temperatures ---------- */
+function scene(solOv,Fov){
+ const F=Fov||field(),sol=solOv??F.toSol(+$('clk').value),s=sunGen(F.lat,F.doy,sol),rad=Math.max(.15,s.cz),ta=+$('ta').value,ws=+$('ws').value,tree=segVal('lc')==='tree';
+ const S=+$('S').value,hh=+$('hh').value,hb=tree?Math.min(+$('hb').value,hh*.8):0;let lai,cov;
+ if(segVal('cm')==='cov'){cov=+$('cov').value;lai=-2*Math.log(1-cov)}else{lai=+$('lai').value;cov=1-Math.exp(-.5*lai)}
+ const p={F,hr:sol,ta,rh:+$('rh').value,ws,tree,S,hh,hb,lai,cov,raz:+$('rdir').value,ec:.985,es:.95,sz:s.sz,saz:s.saz,cz:s.cz};
+ p.w=clamp(cov*S,.04,S*.97);p.tc=ta+(-3.5+9*ws)*rad;p.dl=3*rad;p.tss=ta+24*rad**1.2;p.tsh=ta+2.5*rad;return p}
+const tSpan=p=>[Math.min(p.tc-p.dl/2,p.tsh,p.ta)-6,Math.max(p.tss,p.tc)+3];
+function geom(p){const dep=p.hh-p.hb,area=Math.PI*p.w*dep/4;return{...p,k:area>0?.5*p.lai*p.S/area:0,ts:Math.tan(Math.min(p.sz,89)*D)*Math.sin((p.saz-p.raz)*D),cs:Math.max(.02,Math.cos(p.sz*D)),zc:p.tree?(p.hb+p.hh)/2:0,rz:p.tree?(p.hh-p.hb)/2:p.hh}}
+const inH=(g,x,z)=>{if(z<g.hb||z>g.hh)return false;const m=((x%g.S)+g.S)%g.S,hw=g.w/2*Math.sqrt(Math.max(0,1-((z-g.zc)/g.rz)**2));return Math.abs(m-g.S/2)<=hw};
+function sunZ(g,x,z,dz){if(g.sz>=89.5)return 0;const t=Math.exp(-g.k*dz/g.cs);let tau=1;for(let zz=z+dz/2;zz<g.hh;zz+=dz){if(inH(g,x+g.ts*(zz-z),zz))tau*=t;if(tau<1e-4)return 0}return tau}
+const sunT=(g,xg,M)=>sunZ(g,xg,0,g.hh/M);
+// shaded ground at signed offset d from a row centre, row half-width hw (analytic, opaque crown)
+function shadeAt(g,d,hw){const t=Math.abs(g.ts),dd=d*Math.sign(g.ts||1);const iv=g.tree?(()=>{const c=-t*g.zc,E=Math.sqrt(hw*hw+(g.rz*t)**2);return[c-E,c+E]})():[-Math.sqrt(hw*hw+(g.hh*t)**2),hw];
+ for(const q of[dd,dd-g.S,dd+g.S])if(q>=iv[0]&&q<=iv[1]&&Math.abs(q)>hw*(g.tree?0:1))return true;return false}
+const HSW=.3;// hotspot angular scale (rad): wide, gradual hotspot as observed in UAV imagery
+const tTop=(p,f)=>mix([[f[2],p.ec,p.tc+p.dl/2],[f[3],p.ec,p.tc-p.dl/2],[f[0],p.es,p.tss],[f[1],p.es,p.tsh]]);
+const BANDS=['Blue','Green','Red','Red edge','NIR'],RLEAF=[.03,.08,.035,.22,.48],RSOIL=[.10,.14,.19,.22,.26];
+const shadeK=p=>{const kd=.1+.3*(1-Math.cos(Math.min(p.sz,89)*D))**1.5;return{L:[kd,kd,kd,kd+.12,kd+.3],S:[kd,kd,kd,kd+.05,kd+.12]}};
+const ndviOf=(p,f)=>{const k=shadeK(p),R=b=>f[2]*RLEAF[b]+f[3]*RLEAF[b]*k.L[b]+f[0]*RSOIL[b]+f[1]*RSOIL[b]*k.S[b];return(R(4)-R(2))/(R(4)+R(2))};
+
+/* ---------- sensors and platforms ---------- */
+const SENS=[
+ {id:'altms',n:'MicaSense Altum, multispectral',t:'cam',hf:50.2,vf:38.4,nx:2064,ny:1544,ex:.001,ms:1,ci:1,txt:'5 bands, 50.2° × 38.4°, 2064 × 1544 px, 1 capture/s.'},
+ {id:'altth',n:'MicaSense Altum, thermal',t:'cam',hf:57,vf:44,nx:160,ny:120,ex:.01,ci:1,txt:'LWIR, 57° × 44°, 160 × 120 px, 1 capture/s.'},
+ {id:'ptms',n:'MicaSense Altum-PT, multispectral',t:'cam',hf:50,vf:38,nx:2064,ny:1544,ex:.001,ms:1,ci:.5,txt:'5 bands, 50° × 38°, 2064 × 1544 px, 2 captures/s.'},
+ {id:'ptth',n:'MicaSense Altum-PT, thermal',t:'cam',hf:48,vf:40,nx:320,ny:256,ex:.01,ci:.5,txt:'FLIR Boson LWIR, 48° × 40°, 320 × 256 px, 2 captures/s.'},
+ {id:'x11',n:'Apogee SI-111 / SI-411 (22° half-angle)',t:'rad',sh:'c',ha:22,mx:65,txt:'Circular view, 22° half-angle. Apogee recommends mounting no more than 65° from vertical.'},
+ {id:'x21',n:'Apogee SI-121 / SI-421 (18° half-angle)',t:'rad',sh:'c',ha:18,mx:69,txt:'Circular view, 18° half-angle. Maximum mounting angle 69°.'},
+ {id:'x31',n:'Apogee SI-131 / SI-431 (14° half-angle)',t:'rad',sh:'c',ha:14,mx:73,txt:'Circular view, 14° half-angle. Maximum mounting angle 73°.'},
+ {id:'xh1',n:'Apogee SI-1H1 / SI-4H1 (32° × 13°)',t:'rad',sh:'r',hH:32,hV:13,mx:74,txt:'Wide horizontal view, 32° horizontal and 13° vertical half-angles. Maximum mounting angle 74°.'},
+ {id:'xhr',n:'Apogee SI-1HR / SI-4HR (16° × 5°)',t:'rad',sh:'r',hH:16,hV:5,mx:82,txt:'Narrow horizontal view, 16° horizontal and 5° vertical half-angles. Maximum mounting angle 82°.'},
+ {id:'cus',n:'Custom radiometer',t:'rad',sh:'c',ha:20,mx:70,cu:1,txt:'Circular view; set the half-angle below.'}];
+const PLT={
+ uav:{txt:'A camera flown in parallel lines over the field. Height is above the ground.',sens:['altth','ptth','altms','ptms'],d:[5,150,60],tilt:[0,30,0],lab:'Flight height above ground',spd:[1,15,5],mv:'Flight settings'},
+ robot:{txt:'A sensor carried along the rows by a ground robot or boom. Distance is from the sensor to the canopy top.',sens:['x11','x21','x31','xh1','xhr','altth','ptth','altms','ptms','cus'],d:[.2,3,.7],tilt:[0,60,0],lab:'Distance above the canopy top',spd:[.2,3,1],mv:'Driving and logging'},
+ fixed:{txt:'A sensor on a post or tripod watching the same patch all day. Distance is from the sensor to the canopy top.',sens:['x11','x21','x31','xh1','xhr','cus'],d:[.2,15,1.5],tilt:[0,82,40],lab:'Distance above the canopy top',mv:null}};
+const sensById=id=>SENS.find(s=>s.id===id);
+function sensorNow(){const s={...sensById($('sens').value)};if(s.cu)s.ha=+$('cha').value;return s}
+const dToVal=(d,P_)=>Math.log(d/P_.d[0])/Math.log(P_.d[1]/P_.d[0]),valToD=(v,P_)=>P_.d[0]*(P_.d[1]/P_.d[0])**v;
+function setPlatform(){const k=segVal('plt'),P_=PLT[k],cur=$('sens').value;
+ $('sens').innerHTML=P_.sens.map(id=>`<option value="${id}">${sensById(id).n}</option>`).join('');if(P_.sens.includes(cur))$('sens').value=cur;
+ $('dist').value=dToVal(P_.d[2],P_);$('tilt').max=P_.tilt[1];$('tilt').value=P_.tilt[2];
+ if(P_.spd){$('spd').min=P_.spd[0];$('spd').max=P_.spd[1];$('spd').value=P_.spd[2]}
+ if(k==='fixed')aimRow();else $('pos').value=0;sensChanged()}
+function sensChanged(){const s=sensorNow();if(s.ci)$('ci').value=s.ci;else if(segVal('plt')==='robot')$('ci').value=1;outs();sched()}
+// place a tilted fixed sensor so the middle of its view falls on the nearest row
+function aimRow(){const p=scene(),k=PLT[segVal('plt')],H=valToD(+$('dist').value,k),t=+$('tilt').value,f=+segVal('face'),cx=Math.sin((f-p.raz)*D);let o=-Math.tan(t*D)*H*cx/p.S;o-=Math.round(o);$('pos').value=o.toFixed(2)}
+
+/* ---------- viewing geometry: X across rows, Y along rows, Z down ---------- */
+const nrm=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function lookAxis(p,tilt,face,cam){const h=[Math.sin((face-p.raz)*D),Math.cos((face-p.raz)*D)],a=nrm([Math.sin(tilt*D)*h[0],Math.sin(tilt*D)*h[1],Math.cos(tilt*D)]);
+ let u;if(cam){const ref=[1,0,0];u=nrm(ref.map((r,i)=>r-dot(ref,a)*a[i]))}else u=nrm([-h[1],h[0],0]);return{a,u,v:crs(a,u),h}}
+function rayRead(g,xs,H,d){if(d[2]<.05)return null;const tp=d[0]/d[2],M=36,dz=g.hh/M,tt=Math.exp(-g.k*dz/d[2]);
+ const sv=[Math.sin(g.sz*D)*Math.sin((g.saz-g.raz)*D),Math.sin(g.sz*D)*Math.cos((g.saz-g.raz)*D),Math.cos(g.sz*D)],ca=-d[0]*sv[0]-d[1]*sv[1]+d[2]*sv[2],Hs=1-Math.exp(-Math.acos(clamp(ca,-1,1))/HSW);
+ const o=[0,0,0,0];let tau=1;
+ for(let j=0;j<M&&tau>1e-5;j++){const z=g.hh-(j+.5)*dz,x=xs+tp*(H-z);if(inH(g,x,z)){const a=tau*(1-tt),s=sunZ(g,x,z,dz)**Hs;o[2]+=a*s;o[3]+=a*(1-s);tau*=tt}}
+ if(tau>1e-5){const s=sunT(g,xs+tp*H,M)**Hs;o[0]+=tau*s;o[1]+=tau*(1-s)}return o}
+function dirsFor(s,ax,mode,lite){const out=[],add=(px,py,w)=>out.push([nrm(ax.a.map((v,q)=>v+ax.u[q]*px+ax.v[q]*py)),w]);
+ if(s.t==='rad'&&s.sh==='c'){const al=s.ha*D,sd=al/2.797,nr=lite?5:8,nf=lite?10:18;for(let i=0;i<nr;i++){const b=(i+.5)/nr*1.25*al,w=Math.exp(-b*b/(2*sd*sd))*Math.sin(b);for(let k=0;k<nf;k++){const f=k/nf*2*Math.PI;out.push([nrm(ax.a.map((v,q)=>v*Math.cos(b)+(ax.u[q]*Math.cos(f)+ax.v[q]*Math.sin(f))*Math.sin(b))),w])}}}
+ else if(s.t==='rad'){const n=lite?[7,4]:[11,6],tx=Math.tan(s.hH*D),ty=Math.tan(s.hV*D);for(let i=0;i<n[0];i++)for(let j=0;j<n[1];j++)add(((i+.5)/n[0]*2-1)*tx,((j+.5)/n[1]*2-1)*ty,1)}
+ else{const tx=Math.tan(s.hf/2*D),ty=Math.tan(s.vf/2*D),n=mode==='img'?[13,9]:[3,3],sx=mode==='img'?tx:tx/s.nx,sy=mode==='img'?ty:ty/s.ny;for(let i=0;i<n[0];i++)for(let j=0;j<n[1];j++)add(((i+.5)/n[0]*2-1)*sx,((j+.5)/n[1]*2-1)*sy,1)}
+ return out}
+function readFoot(p,g,s,H,tilt,face,xs,mode,lite){const ax=lookAxis(p,tilt,face,s.t==='cam'),W=[0,0,0,0];let ws=0;
+ for(const[d,w]of dirsFor(s,ax,mode,lite)){const o=rayRead(g,xs,H,d);if(!o)continue;for(let q=0;q<4;q++)W[q]+=w*o[q];ws+=w}
+ if(!ws)return null;const f=W.map(v=>v/ws);return{f,T:tTop(p,f),ndvi:ndviOf(p,f),soil:f[0]+f[1]}}
+function footPoly(s,ax,H,xs,which){const pts=[],hit=d=>d[2]<.04?null:[xs+d[0]*H/d[2],d[1]*H/d[2]];
+ if(s.t==='rad'&&s.sh==='c'){const al=s.ha*D;for(let k=0;k<72;k++){const f=k/72*2*Math.PI;pts.push(hit(nrm(ax.a.map((v,q)=>v*Math.cos(al)+(ax.u[q]*Math.cos(f)+ax.v[q]*Math.sin(f))*Math.sin(al)))))}}
+ else{const tx=s.t==='rad'?Math.tan(s.hH*D):Math.tan(s.hf/2*D)/(which==='px'?s.nx:1),ty=s.t==='rad'?Math.tan(s.hV*D):Math.tan(s.vf/2*D)/(which==='px'?s.ny:1);
+  for(let k=0;k<40;k++){const e=Math.floor(k/10),t=(k%10)/10*2-1,c=[[t,-1],[1,t],[-t,1],[-1,-t]][e];pts.push(hit(nrm(ax.a.map((v,q)=>v+ax.u[q]*c[0]*tx+ax.v[q]*c[1]*ty))))}}
+ return pts.some(q=>!q)?null:pts}
+function polyStats(P,ax,xs){const hl=Math.hypot(ax.h[0],ax.h[1])||1,hx=ax.h[0]/hl,hy=ax.h[1]/hl;let a=0,lo=1e9,hi=-1e9,wl=1e9,wh=-1e9,ylo=1e9,yhi=-1e9;
+ for(let i=0;i<P.length;i++){const[x,y]=P[i],[x2,y2]=P[(i+1)%P.length];a+=x*y2-x2*y;const l=(x-xs)*hx+y*hy,c=-(x-xs)*hy+y*hx;lo=Math.min(lo,l);hi=Math.max(hi,l);wl=Math.min(wl,c);wh=Math.max(wh,c);ylo=Math.min(ylo,y);yhi=Math.max(yhi,y)}
+ return{area:Math.abs(a)/2,len:hi-lo,wid:wh-wl,alongRow:yhi-ylo}}
+// Apogee field-of-view calculator (their spreadsheet), target = canopy top at distance Hs
+function apogee(s,th,Hs){const tn=x=>Math.tan(x*D);
+ if(s.sh==='c'){const ph=s.ha;if(th+ph>=89.9)return null;const BO=Hs*tn(th),DO=Hs*tn(th+ph),AO=Hs*tn(th-ph),AD=DO-AO,a=AD/2,BC=(DO-BO)-a,BH=Math.sqrt(BO*BO+Hs*Hs),BE=BH*tn(ph),b=Math.sqrt(BE*BE/(1-(BC/a)**2));
+  return{shape:'ellipse',near:AO,far:DO,len:AD,wid:2*b,area:Math.PI*a*b}}
+ const G1=Hs*tn(th-s.hV),G2=Hs*tn(th+s.hV);if(th+s.hV>=89.9)return null;const V=G2-G1,Hn=(-0.0002857635*th*th-0.01268361*th+2.525659)*V,Hf=(-0.0003701015*th*th+0.009409036*th+2.518837)*V;
+ return{shape:'trapezoid',near:G1,far:G2,len:V,wid:Hf,wn:Hn,area:V*(Hn+Hf)/2}}
+
+/* ---------- top view classes ---------- */
+const n2=(x,y,sc)=>{const tx=x/sc,ty=y/sc,i=Math.floor(tx),j=Math.floor(ty),fx=tx-i,fy=ty-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return(hashF(i,j)*(1-u)+hashF(i+1,j)*u)*(1-v)+(hashF(i,j+1)*(1-u)+hashF(i+1,j+1)*u)*v};
+function classAt(g,X,Y){const row=Math.floor(X/g.S),d=X-(row+.5)*g.S,gv=vn(row+300,Y,.6);
+ let hw=g.w/2*(.86+.2*(vn(row,Y,.35)-.5)+.05*Math.sin(Y*7.3+row*1.9)+.08*(vn(row+700,Y,.07)-.5));if(gv<.1)hw*=.35+.65*gv/.1;
+ if(Math.abs(d)<=hw){const rel=d*Math.sign(g.ts||1)/hw,leafy=n2(X,Y,.05)*.65+n2(X+7,Y+3,.02)*.35;return(g.sz>6&&(rel<-.5+.25*Math.sin(Y*11+row)||leafy>.7))?3:2}
+ return shadeAt(g,d,hw)?1:0}
+
+/* ---------- chart ---------- */
+function chart(svg,o){
+ const W=svg.clientWidth||500,H=svg.clientHeight||230,m={l:46,r:o.rpad??96,t:12,b:38};
+ const xs=o.series.flatMap(s=>s.pts.map(p=>p[0])),ys=o.series.flatMap(s=>s.pts.map(p=>p[1])).filter(Number.isFinite);if(o.marker&&Number.isFinite(o.marker[1]))ys.push(o.marker[1]);if(!ys.length){svg.innerHTML='';return}
+ let x0=o.xr?o.xr[0]:Math.min(...xs),x1=o.xr?o.xr[1]:Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ if(o.yr){y0=o.yr[0];y1=o.yr[1]}else{const pad=(y1-y0)*.08||.5;y0-=pad;y1+=pad}
+ const lx=v=>o.xlog?Math.log10(v):v,X=v=>m.l+(lx(v)-lx(x0))/(lx(x1)-lx(x0))*(W-m.l-m.r),Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+ const step=(a,b)=>{const r=(b-a)/5,p=10**Math.floor(Math.log10(r)),k=r/p;return(k<1.5?1:k<3.5?2:k<7.5?5:10)*p};
+ let g='<g stroke="currentColor" stroke-opacity=".14">',t='';
+ const ys_=step(y0,y1);for(let v=Math.ceil(y0/ys_)*ys_;v<=y1+1e-9;v+=ys_){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/>`;t+=`<text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${+v.toFixed(2)}</text>`}
+ const xt=o.xticks||(()=>{const s=step(x0,x1),a=[];for(let v=Math.ceil(x0/s)*s;v<=x1+1e-9;v+=s)a.push(+v.toFixed(3));return a})();
+ for(const v of xt){g+=`<line y1="${m.t}" y2="${H-m.b}" x1="${X(v)}" x2="${X(v)}"/>`;t+=`<text x="${X(v)}" y="${H-m.b+16}" text-anchor="middle">${o.xfmt?o.xfmt(v):v}</text>`}
+ g+='</g>';if(y0<0&&y1>0&&o.zero)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" stroke-opacity=".5"/>`;
+ t+=`<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">${o.xl}</text><text transform="translate(12 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">${o.yl}</text>`;
+ let lines='',labs=[],hov='';const hx=o.hx||(v=>+(+v).toFixed(2)),hy=v=>Math.abs(v)<10?v.toFixed(2):v.toFixed(1);
+ for(const s of o.series){const pts=s.pts.filter(p=>Number.isFinite(p[1]));if(!pts.length)continue;
+  if(s.n!=='limit')for(const p of pts)hov+=`<circle class="hp" style="--c:${s.c}" cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="5"><title>${s.n}: ${o.xl} ${hx(p[0])}, ${o.yl} ${hy(p[1])}</title></circle>`;
+  lines+=`<polyline fill="none" stroke="${s.c}" stroke-width="2.4" ${s.dash?'stroke-dasharray="6 4"':''} points="${pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`;
+  const lp=pts[pts.length-1];labs.push({y:Y(lp[1]),x:X(lp[0]),n:s.n,c:s.c})}
+ labs.sort((a,b)=>a.y-b.y);for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<15)labs[i].y=labs[i-1].y+15;
+ for(const l of labs)t+=`<text x="${l.x+6}" y="${l.y+4}" style="fill:${l.c};font-weight:700">${l.n}</text>`;
+ if(o.vline!=null)lines+=`<line x1="${X(o.vline)}" x2="${X(o.vline)}" y1="${m.t}" y2="${H-m.b}" stroke="${css('--acc')}" stroke-dasharray="3 3"/>`;
+ if(o.marker&&Number.isFinite(o.marker[1]))lines+=`<circle cx="${X(o.marker[0])}" cy="${Y(o.marker[1])}" r="6" fill="#ffd84a" stroke="${ink()}" stroke-width="1.5"/>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+lines+t+hov}
+
+/* ---------- outputs of sliders ---------- */
+const waterTxt=w=>w<.25?'well watered':w<.55?'mild stress':w<.8?'stressed':'severe stress';
+function outs(){const set=(i,t)=>{const o=$(i+'_o');if(o)o.textContent=t},P_=PLT[segVal('plt')],p=scene();
+ const d=valToD(+$('dist').value,P_);$('l_dist').textContent=P_.lab;set('dist',fm(d));set('tilt',$('tilt').value+'°');
+ const ps=+$('pos').value;set('pos',Math.abs(ps)<.04?'row centre':Math.abs(ps)>.46?'gap between rows':`${f2(Math.abs(ps)*p.S)} m off the row`);
+ set('cha',$('cha').value+'°');set('minEl',$('minEl').value+'°');set('tol',$('tol').value+'%');set('spd',(+$('spd').value).toFixed(1)+' m/s');set('fo',$('fo').value+'%');set('so',$('so').value+'%');set('ci',(+$('ci').value).toFixed(1)+' s');set('rdir',rowTxt(+$('rdir').value));{const fv=+$('face').value,u=segVal('plt')==='uav';$('l_face').textContent=u?'Flight heading (camera faces and tilts this way)':'Sensor faces';set('face',`${fv}° (${['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(fv/22.5)%16]})`)}
+ set('S',f2(+$('S').value)+' m');set('hh',f2(+$('hh').value)+' m');set('hb',f2(+$('hb').value)+' m');set('lai',(+$('lai').value).toFixed(1));set('cov',Math.round(+$('cov').value*100)+'%');set('ws',waterTxt(+$('ws').value));
+ set('clk',hhmm(+$('clk').value));set('ta',$('ta').value+' °C');set('rh',$('rh').value+'%');set('adist',fm(10**+$('adist').value));set('eset',(+$('eset').value).toFixed(3));set('etar',(+$('etar').value).toFixed(3));
+ $('crop').innerHTML=`Cover <b>${Math.round(p.cov*100)}%</b>, LAI <b>${f1(p.lai)}</b>, canopy <b>${f2(p.w)} m</b> wide. Leaves <b>${f1(p.tc)} °C</b>, sunlit soil <b>${f1(p.tss)} °C</b>, shaded soil <b>${f1(p.tsh)} °C</b>.`;
+ $('sunTxt').innerHTML=`Sun <b>${f1(90-p.sz)}°</b> above the horizon, from ${Math.round(p.saz)}°. Solar noon ${hhmm(p.F.toClk(12))}.`;
+ $('sensTxt').textContent=sensorNow().txt;$('pltTxt').textContent=P_.txt}
+
+/* ---------- drawings ---------- */
+function drawXsec(p,g,s,Hg,tilt,face,xs,plt,nat){
+ const [c,W,Hc]=fit($('xsec'),300),per=clamp(Math.ceil(Math.max(3*p.S,1.5)/p.S),3,8),sc=W/(per*p.S),gy=Hc-40,[lo,hi]=tSpan(p),tc=t=>ramp((t-lo)/(hi-lo));
+ const toScale=Hg<=Math.max(3*p.hh,4),top=toScale?Math.max(Hg,p.hh)*1.12:p.hh*1.9,zs=Math.min(sc,(gy-30)/top),X=x=>x*sc,Z=z=>gy-z*zs;
+ if(nat){const gr=c.createLinearGradient(0,0,0,gy);gr.addColorStop(0,'#8fc3ec');gr.addColorStop(1,'#dcecf7');c.fillStyle=gr}else c.fillStyle='#0b0818';c.fillRect(0,0,W,gy);
+ const r=rng(11);c.fillStyle=nat?'#8a6a4c':rgb(tc(p.tsh-1));c.fillRect(0,gy,W,Hc-gy);
+ for(let i=0;i<W;i++){c.fillStyle=nat?rgb(lerp(NAT.soilH,NAT.soilS,r())):rgb(tc(p.tsh-2+r()*3));c.fillRect(r()*W,gy+4+r()*(Hc-gy-4),2,2)}
+ for(let px=0;px<W;px+=2){const sv=sunT(g,px/sc,50),col=nat?lerp(NAT.soilH,NAT.soilS,sv):tc(p.tsh+(p.tss-p.tsh)*sv);c.fillStyle=rgb(col.map(v=>v+(r()-.5)*(nat?14:4)));c.fillRect(px,gy-1,2,7)}
+ // sun rays
+ const sdx=Math.sin((p.saz-p.raz)*D)*Math.tan(Math.min(p.sz,85)*D);c.strokeStyle='rgba(255,190,0,.7)';c.lineWidth=1.2;c.setLineDash([4,5]);
+ if(p.sz<89)for(let i=0;i<7;i++){const xg=(i+.5)/7*per*p.S,L=(gy-8)/zs;c.beginPath();c.moveTo(X(xg),gy);c.lineTo(X(xg+sdx*L),gy-L*zs);c.stroke()}c.setLineDash([]);
+ // plants
+ const nLeaf=Math.round(clamp(Math.PI/4*p.w*sc*(p.hh-p.hb)*zs/55*(.5+.3*p.lai),12,700)),dz=p.hh/36;
+ for(let k=-1;k<=per;k++){const cx=(k+.5)*p.S,rr=rng(100+k*7);
+  if(p.tree){c.fillStyle=nat?rgb(NAT.trunk):rgb(tc(p.ta));c.fillRect(X(cx)-Math.max(2,.06*sc),Z(p.hb+(p.hh-p.hb)*.3),Math.max(4,.12*sc),(p.hb+(p.hh-p.hb)*.3)*zs)}
+  else{c.strokeStyle=nat?rgb(NAT.stem):rgb(tc(p.tc));c.lineWidth=2;for(let q=0;q<6;q++){const ex=cx+(rr()-.5)*p.w*.8,ez=p.hh*(.35+rr()*.5);c.beginPath();c.moveTo(X(cx),gy);c.quadraticCurveTo(X((cx+ex)/2),Z(ez*.3),X(ex),Z(ez));c.stroke()}}
+  const L=[];for(let n=0;n<nLeaf;n++){let x,z;do{x=(rr()-.5)*p.w;z=p.hb+rr()*(p.hh-p.hb)}while((2*x/p.w)**2+((z-g.zc)/g.rz)**2>1);L.push([cx+x,z,rr(),rr(),rr()])}
+  L.sort((a,b)=>a[1]-b[1]);
+  for(const[x,z,a,b,q]of L){const sv=sunZ(g,x,z,dz),lit=sv>.5?1:sv*.8;const col=nat?lerp(NAT.leafH,NAT.leafS,clamp(lit,0,1)).map(v=>v+(a-.5)*16):tc(p.tc-p.dl/2+p.dl*clamp(sv,0,1));
+   c.fillStyle=rgb(col);c.beginPath();c.ellipse(X(x),Z(z),4+b*4,2.2+a*2,(q-.5)*2.4,0,7);c.fill()}}
+ // sensor and its view
+ const cx=sx=>clamp(sx,14,W-14),tp=Math.tan(tilt*D)*Math.sin((face-p.raz)*D),half=s.t==='cam'?s.hf/2:(s.sh==='c'?s.ha:(Math.abs(Math.sin((face-p.raz)*D))>.7?s.hV:s.hH));
+ const mid=Math.floor(per/2)*p.S+xs,sz_=toScale?Z(Hg):24,sxp=X(mid);
+ c.fillStyle=nat?'rgba(255,216,74,.22)':'rgba(255,216,74,.18)';c.strokeStyle='#e0a800';c.lineWidth=1.3;
+ const ang=Math.atan(tp),e1=Math.tan(ang-half*D),e2=Math.tan(ang+half*D),hz=toScale?Hg:top*1.5;
+ c.beginPath();c.moveTo(sxp,sz_);c.lineTo(X(mid+e1*hz)+(toScale?0:0),gy);c.lineTo(X(mid+e2*hz),gy);c.closePath();c.fill();c.stroke();
+ c.fillStyle=nat?'#101418':'#fff';
+ if(plt==='fixed'){c.fillRect(X(mid-Math.sign(tp||1)*.05)-2,sz_,4,gy-sz_);}
+ if(plt==='robot'&&toScale){c.fillStyle=nat?'#3b4048':'#bbb';c.fillRect(sxp-26,gy-18,52,12);c.fillRect(sxp-2,sz_,4,gy-18-sz_);c.beginPath();c.arc(sxp-18,gy-4,5,0,7);c.arc(sxp+18,gy-4,5,0,7);c.fill();c.fillStyle=nat?'#101418':'#fff'}
+ c.save();c.translate(sxp,sz_);c.rotate(ang);c.fillRect(-9,-12,18,12);c.restore();
+ c.font='700 12px Manrope,system-ui,sans-serif';c.fillText(toScale?`sensor ${fm(Hg)} above ground`:`sensor at ${fm(Hg)} (not to scale)`,clamp(sxp+14,4,W-190),Math.max(14,sz_-4));
+ c.fillStyle=nat?'#fff':'#ddd';c.fillText(`rows ${f2(p.S)} m apart`,8,Hc-8)}
+function drawTop(p,g,s,Hg,tilt,face,xs,nat){
+ const ax=lookAxis(p,tilt,face,s.t==='cam'),P=footPoly(s,ax,Hg,xs,'all'),Ppx=s.t==='cam'?footPoly(s,ax,Hg,xs,'px'):null;
+ const cv=$('top'),[c,W,Hc]=fit(cv,300);let cx=xs,cy=0,ext=3*p.S;
+ if(P){const xa=P.map(q=>q[0]),ya=P.map(q=>q[1]);cx=(Math.min(...xa)+Math.max(...xa))/2;cy=(Math.min(...ya)+Math.max(...ya))/2;ext=Math.max(ext,(Math.max(...xa)-Math.min(...xa))*1.35,(Math.max(...ya)-Math.min(...ya))*1.35*W/Hc,Math.abs(cx-xs)*2.2+p.S)}
+ const mpp=ext/W,ox=cx-ext/2,oy=cy-Hc*mpp/2,[lo,hi]=tSpan(p),temps=[p.tss,p.tsh,p.tc+p.dl/2,p.tc-p.dl/2],cols=[NAT.soilS,NAT.soilH,NAT.leafS,NAT.leafH],R=Math.min(2,devicePixelRatio||1),Wi=Math.round(W*R),Hi=Math.round(Hc*R),im=c.createImageData(Wi,Hi);
+ for(let j=0;j<Hi;j++)for(let i=0;i<Wi;i++){const cl=classAt(g,ox+(i+.5)/R*mpp,oy+(j+.5)/R*mpp),n=hashF(i+77,j+31)-.5,co=nat?cols[cl].map(v=>v+n*(cl<2?24:18)):ramp((temps[cl]+n*(cl<2?1.2:.5)-lo)/(hi-lo));im.data.set([co[0],co[1],co[2],255],(j*Wi+i)*4)}
+ const oc=new OffscreenCanvas(Wi,Hi);oc.getContext('2d').putImageData(im,0,0);c.drawImage(oc,0,0,W,Hc);
+ const toC=q=>[(q[0]-ox)/mpp,(q[1]-oy)/mpp],poly=(Q,col,lw)=>{c.beginPath();Q.forEach((q,i)=>{const[x,y]=toC(q);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=lw+2.5;c.stroke();c.strokeStyle=col;c.lineWidth=lw;c.stroke()};
+ const[nx,ny]=toC([xs,0]);let mark=null;
+ if(P){poly(P,'#ffd84a',2.5);if(Ppx){const pc=Ppx.map(toC),w_=Math.max(...pc.map(q=>q[0]))-Math.min(...pc.map(q=>q[0]));if(w_>=4)poly(Ppx,'#ff4fd8',2);else mark=toC([xs+Math.tan(tilt*D)*Hg*ax.h[0],Math.tan(tilt*D)*Hg*ax.h[1]])}}
+ c.fillStyle='#fff';c.strokeStyle='#101418';c.lineWidth=2;c.beginPath();c.arc(nx,ny,5,0,7);c.fill();c.stroke();
+ if(mark){c.strokeStyle='#ff4fd8';c.lineWidth=3;c.beginPath();c.arc(...mark,11,0,7);c.stroke()}
+ const lab=(t,x,y)=>{c.font='700 12px Manrope,system-ui,sans-serif';c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=3;c.strokeText(t,x,y);c.fillStyle='#fff';c.fillText(t,x,y)};
+ const nice=[.1,.2,.5,1,2,5,10,20,50,100,200],sb=nice.find(v=>v/mpp>W*.18)||200;c.fillStyle='#fff';c.fillRect(10,Hc-14,sb/mpp,5);lab(sb<1?sb*100+' cm':sb+' m',10,Hc-20);
+ $('topCap').textContent=`Top view, rows run ${p.raz===0?'north–south':'east–west'} (up the page). Yellow: ${s.t==='cam'?'image':'98% footprint'}${s.t==='cam'?'; pink: one pixel':''}; dot: below the sensor.`;
+ return{P,Ppx,ax}}
+
+/* ---------- when to fly ---------- */
+const bandsOf=(q,f)=>{const k=shadeK(q);return[0,1,2,3,4].map(b=>f[2]*RLEAF[b]+f[3]*RLEAF[b]*k.L[b]+f[0]*RSOIL[b]+f[1]*RSOIL[b]*k.S[b])};
+// For each time of day: sun height, hotspot inside the frame, and how much red and NIR change between the image centre and its edges
+function planFly(F,o,lite){const N=lite?36:70,M=lite?14:24,step=lite?.25:1/6,s12=scene(12,F),ref=s12.sz<88?bandsOf(s12,fracs(geom(s12),0,0,N,M)):null,st=[];
+ for(let h=4;h<=20.001;h+=step){const q=scene(h,F),el=90-q.sz,r={h,el,cls:'night'};
+  if(el>0){r.cls='low';if(el>2){const g=geom(q),c0=bandsOf(q,fracs(g,0,0,N,M)),eT=bandsOf(q,fracs(g,o.hd,q.saz+180,N,M)),eA=bandsOf(q,fracs(g,o.hd,q.saz,N,M)),eX=bandsOf(q,fracs(g,o.hd,q.saz+90,N,M));
+   const dv=R=>Math.max(...[2,4].map(b=>Math.abs(R[b]/c0[b]-1)))*100;r.R=c0;r.dk=dv(eT);r.ht=dv(eA);r.cx=dv(eX);r.spread=Math.max(r.dk,r.ht,r.cx);
+   if(el>=o.minEl)r.cls=q.sz<o.hd?'hot':r.spread>o.tol?(r.dk>=r.ht&&r.dk>=r.cx?'unS':r.ht>=r.cx?'unH':'unX'):'good'}}
+  st.push(r)}
+ const ok=c=>c==='good'||(o.allowHot&&c==='hot'),segs=[];let cur=null;
+ for(const r of st){if(ok(r.cls)){if(!cur)segs.push(cur={a:r.h,b:r.h,best:r});cur.b=r.h;if(r.spread<cur.best.spread)cur.best=r}else cur=null}
+ // join windows split by short gaps (<= 20 min), drop slivers shorter than 15 min
+ const merged=[];for(const g of segs){const l=merged[merged.length-1];if(l&&g.a-l.b<=1/3+1e-9){l.b=g.b;if(g.best.spread<l.best.spread)l.best=g.best}else merged.push({...g})}
+ let keep=merged.filter(g=>g.b-g.a>=.25-1e-9);if(!keep.length&&merged.length)keep=[merged.reduce((a,b)=>b.b-b.a>a.b-a.a?b:a)];
+ return{st,segs:keep,ref,maxEl:90-s12.sz}}
+let yearJob=0,heatCache={key:'',grid:null};
+function fracs(g,vz,vaz,N=80,M=26){const th=Math.abs(vz)*D,sgn=vz<0?-1:1,tp=Math.tan(th)*Math.sin((vaz-g.raz)*D)*sgn,cv=Math.cos(th),dz=g.hh/M,tt=Math.exp(-g.k*dz/cv);
+ const va=(vaz+(vz<0?180:0))*D,ca=cv*Math.cos(g.sz*D)+Math.sin(th)*Math.sin(g.sz*D)*Math.cos(va-g.saz*D),Hs=1-Math.exp(-Math.acos(clamp(ca,-1,1))/HSW);let o=[0,0,0,0];
+ for(let i=0;i<N;i++){const x0=(i+.5)/N*g.S;let tau=1;for(let j=0;j<M;j++){const z=g.hh-(j+.5)*dz,xx=x0-tp*(g.hh-z);if(inH(g,xx,z)){const a=tau*(1-tt),sv=sunZ(g,xx,z,dz)**Hs;o[2]+=a*sv;o[3]+=a*(1-sv);tau*=tt}if(tau<1e-5)break}
+  if(tau>1e-5){const s=sunT(g,x0-tp*g.hh,M)**Hs;o[0]+=tau*s;o[1]+=tau*(1-s)}}return o.map(v=>v/N)}
+
+/* ---------- main results ---------- */
+let footSize=1;
+function drawMain(){
+ const p=scene(),g=geom(p),s=sensorNow(),plt=segVal('plt'),P_=PLT[plt],nat=segVal('look')!=='th',tilt=+$('tilt').value,face=+segVal('face');
+ const dIn=valToD(+$('dist').value,P_),Hg=plt==='uav'?dIn:p.hh+dIn,xs=p.S/2+(+$('pos').value)*p.S,thermal=!s.ms,cam=s.t==='cam';
+ $('r_pos').hidden=plt==='uav';$('r_cha').hidden=!s.cu;$('mv').hidden=!P_.mv;$('mvSum').textContent=P_.mv||'';$('r_fo').hidden=!(cam&&P_.mv);$('r_so').hidden=plt!=='uav';
+ $('l_spd').textContent=plt==='uav'?'Flight speed':'Robot speed';$('l_ci').textContent=cam?'Time between captures':'Time between readings';
+ $('b_uav').hidden=plt!=='uav';$('b_apo').hidden=cam;
+ $('resH').textContent=`Results: ${s.n}, ${plt==='uav'?'UAV':plt==='robot'?'ground robot':'fixed mount'}`;
+ drawXsec(p,g,s,Hg,tilt,face,xs-p.S/2,plt,nat);const T_=drawTop(p,g,s,Hg,tilt,face,xs,nat);
+ const mode=cam?'px':'all',r=readFoot(p,g,s,Hg,tilt,face,xs,mode);
+ const noon=scene(12),gN=geom(noon),rN=readFoot(noon,gN,s,Hg,0,face,xs,mode);
+ const val=q=>q?(thermal?q.T:q.ndvi):NaN,bias=q=>q?(thermal?q.T-p.tc:q.ndvi-(rN?rN.ndvi:NaN)):NaN;
+ // key now
+ if(r)$('kNow').innerHTML=thermal?`<div class="hi"><b>${f1(r.T)} °C</b><span>brightness temperature${cam?', one pixel':''}</span></div><div><b>${sg(r.T-p.tc)} °C</b><span>bias vs leaf temperature</span></div><div><b>${Math.round(r.soil*100)}%</b><span>soil in view</span></div>`
+  :`<div class="hi"><b>${r.ndvi.toFixed(2)}</b><span>NDVI${cam?', one pixel':''}</span></div><div><b>${sg2(r.ndvi-(rN?rN.ndvi:r.ndvi))}</b><span>vs straight down at solar noon</span></div><div><b>${Math.round(r.soil*100)}%</b><span>soil in view</span></div>`;
+ else $('kNow').innerHTML='<div><b>Open view</b><span>the edge of the view reaches the horizon; reduce the angle</span></div>';
+ // footprint keys and warnings
+ const w=[];let kf='';
+ if(Hg<=p.hh+.05)w.push(`The sensor is below the top of the crop (${f2(p.hh)} m). Raise it.`);
+ if(cam){const Wd=2*Hg*Math.tan(s.hf/2*D),Ld=2*Hg*Math.tan(s.vf/2*D),gsd=Wd/s.nx;footSize=gsd;
+  kf=`<div class="hi"><b>${fm(gsd)}</b><span>pixel on the ground (nadir)</span></div><div><b>${fm(Wd)} × ${fm(Ld)}</b><span>image footprint</span></div><div><b>${(p.w/gsd).toFixed(1)}</b><span>pixels across the canopy</span></div>`;
+  if(p.w/gsd<3)w.push(`Only ${(p.w/gsd).toFixed(1)} pixels across the ${f2(p.w)} m canopy, so few pixels are pure canopy${thermal?' and canopy temperature mixes with soil':''}. Go below ${Math.max(p.hh+1,Hg*p.w/gsd/3).toFixed(0)} m for canopy-only pixels.`)}
+ else if(T_.P){const st=polyStats(T_.P,T_.ax,xs);footSize=Math.sqrt(st.area);
+  kf=`<div class="hi"><b>${fm(st.len)} × ${fm(st.wid)}</b><span>footprint on the ground</span></div><div><b>${st.area<1?(st.area*1e4).toFixed(0)+' cm²':st.area.toFixed(st.area<10?2:0)+' m²'}</b><span>area</span></div><div><b>${(st.wid/p.S).toFixed(1)}</b><span>rows across</span></div><div><b>${fm(dIn/Math.cos(tilt*D))}</b><span>distance to the canopy along the view</span></div>`;
+  if(tilt>s.mx)w.push(`The angle is above the ${s.mx}° Apogee recommends for this sensor: the view may reach the horizon or give unrealistic footprints.`);
+  if(r&&r.soil>.1)w.push(`${Math.round(r.soil*100)}% of the view is soil${thermal?', which warms the reading':''}. ${tilt<40?`Tilt it further across the rows (try 40 to 50°) so canopy sides fill the view, or move it closer`:'Move it closer'} to the canopy, pick a narrower sensor, or aim it at the row.`);
+  if(dIn<.3)w.push('The sensor is very close to the canopy: a few leaves dominate the reading. Keep 0.3 to 0.5 m or more above the crop top.')}
+ else w.push('The view reaches the horizon: reduce the angle.');
+ if(plt==='robot'&&p.tree)w.push('Ground robots usually look at tree canopies from the side, which this tool does not model; the numbers assume a sensor above the canopy.');
+ $('kFoot').innerHTML=kf;$('wFoot').innerHTML=w.map(t=>`<p><b>Check:</b> ${t}</p>`).join('');
+ // robot travel
+ if(plt==='robot'&&T_.P){const v=+$('spd').value,ci=+$('ci').value,step=v*ci,st=polyStats(T_.P,T_.ax,xs),along=st.alongRow;
+  let txt=`<div><b>${fm(step)}</b><span>${cam?'between photos':'between readings'}</span></div><div><b>${fm(along)}</b><span>footprint along the row</span></div><div><b>${Math.min(100,along/step*100).toFixed(0)}%</b><span>of the row seen</span></div>`;
+  if(cam){const gsd=footSize,blur=v*s.ex/gsd;txt+=`<div><b>${blur.toFixed(2)} px</b><span>motion blur</span></div>`;if(blur>.5)$('wFoot').innerHTML+=`<p><b>Check:</b> motion blur ${blur.toFixed(2)} px; drive slower than ${(.5*gsd/s.ex).toFixed(2)} m/s.</p>`}
+  $('kFoot').innerHTML+=txt;if(step>along)$('wFoot').innerHTML+=`<p><b>Check:</b> gaps of ${fm(step-along)} between ${cam?'images':'readings'} along the row; slow to ${(along/ci).toFixed(2)} m/s or record more often.</p>`}
+ // UAV: when to fly + flight plan
+ if(plt==='uav')drawWhen(p,s,Hg);
+ // Apogee table
+ if(!cam){const A=apogee(s,tilt,dIn);
+  $('apoT').innerHTML=A?`<tr><th>Shape</th><td>${A.shape}</td></tr><tr><th>Near edge from below the sensor</th><td>${fm(Math.abs(A.near))}${A.near<0?' (behind)':''}</td></tr><tr><th>Far edge</th><td>${fm(A.far)}</td></tr><tr><th>Length along the view</th><td>${fm(A.len)}</td></tr><tr><th>${A.shape==='ellipse'?'Width':'Width at the far edge'}</th><td>${fm(A.wid)}</td></tr>${A.wn?`<tr><th>Width at the near edge</th><td>${fm(A.wn)}</td></tr>`:''}<tr><th>Visible area</th><td>${A.area<1?(A.area*1e4).toFixed(0)+' cm²':f2(A.area)+' m²'}</td></tr>`:'<tr><td>The view reaches the horizon at this angle.</td></tr>';
+  $('apoTxt').textContent=`Measured on the canopy top, ${fm(dIn)} below the sensor, at ${tilt}° from vertical. Apogee recommends no more than ${s.mx}° for this sensor.`}
+ // bias charts
+ const qn=thermal?'bias vs leaf temperature (°C)':'NDVI change',ref0=thermal?0:0;
+ if(plt==='fixed'){
+  const angs=[];for(let a=0;a<=Math.min(s.mx,80);a+=5)angs.push(a);
+  const across=(p.raz+90)%360,along=p.raz,mk=(fc)=>angs.map(a=>{const xo=(()=>{let o=-Math.tan(a*D)*dIn*Math.sin((fc-p.raz)*D)/p.S;o-=Math.round(o);return p.S/2+o*p.S})();return[a,bias(readFoot(p,g,s,Hg,a,fc,xo,mode,1))]});
+  $('c1h').textContent=`Bias against mounting angle, view aimed at a row, ${hhmm(+$('clk').value)}`;
+  chart($('c1'),{xl:'angle from vertical (°)',yl:qn,series:[{n:'facing across rows',c:css('--acc'),pts:mk(across)},{n:'facing along rows',c:css('--tl'),pts:mk(along),dash:1}],marker:[tilt,bias(r)],vline:s.mx,zero:1,rpad:130});
+  const hrs=[];for(let h=6;h<=20.01;h+=1)hrs.push(h);const dirs=[[0,'north'],[90,'east'],[180,'south'],[270,'west']],cols=[css('--tl'),css('--acc'),'#7a4fb3',css('--sl')];
+  const ser=dirs.map(([fc,n],i)=>({n:`facing ${n}`,c:cols[i],pts:hrs.map(hc=>{const q=scene(p.F.toSol(hc));if(q.sz>88)return[hc,NaN];const gq=geom(q),bq=readFoot(q,gq,s,Hg,tilt,fc,(()=>{let o=-Math.tan(tilt*D)*dIn*Math.sin((fc-q.raz)*D)/q.S;o-=Math.round(o);return q.S/2+o*q.S})(),mode,1);return[hc,bq?(thermal?bq.T-q.tc:bq.ndvi-(rN?rN.ndvi:0)):NaN]})}));
+  $('c2h').textContent=`Bias through the day at ${tilt}°, for each facing`;
+  chart($('c2'),{xl:'local time (h)',yl:qn,series:ser,marker:[+$('clk').value,bias(r)],xr:[6,20],xticks:[6,9,12,15,18],zero:1,rpad:96,hx:hhmm});
+  const rng_=ser.map(sr=>{const v=sr.pts.map(q=>q[1]).filter(Number.isFinite);return[sr.n,Math.max(...v)-Math.min(...v),v.reduce((a,b)=>a+Math.abs(b),0)/v.length]});rng_.sort((a,b)=>a[2]-b[2]);
+  $('biasTxt').textContent=`At ${tilt}° the smallest average bias through the day comes from ${rng_[0][0]} (${thermal?f1(rng_[0][2])+' °C':rng_[0][2].toFixed(3)} on average, range ${thermal?f1(rng_[0][1])+' °C':rng_[0][1].toFixed(3)}). Facing matters most across the rows, where one side of each row is sunlit and the other shaded; looking along the rows, north and south read almost the same in this model.`;
+  $('edgeBox').innerHTML=''}
+ else{
+  const lo=plt==='uav'?5:.2,hi=plt==='uav'?150:3,hs=[];for(let i=0;i<=10;i++)hs.push(lo*(hi/lo)**(i/10));
+  const Hof=d=>plt==='uav'?d:p.hh+d,ok=d=>Hof(d)>p.hh+.1;
+  const c1=hs.filter(ok).map(d=>[d,bias(readFoot(p,g,s,Hof(d),tilt,face,p.S/2,mode,1))]),c1g=hs.filter(ok).map(d=>[d,bias(readFoot(p,g,s,Hof(d),tilt,face,0,mode,1))]);
+  $('c1h').textContent=`Bias against ${plt==='uav'?'flight height':'distance to the canopy'}${cam?' (one pixel)':''}`;
+  chart($('c1'),{xlog:1,xticks:plt==='uav'?[5,10,20,50,100]:[.2,.5,1,2],xl:plt==='uav'?'height above ground (m)':'distance above canopy top (m)',yl:qn,series:[{n:'over the row',c:css('--tl'),pts:c1},{n:'over the gap',c:css('--acc'),pts:c1g}],marker:[dIn,bias(r)],zero:1,rpad:100});
+  const offs=[];for(let i=0;i<=24;i++)offs.push(-.5+i/24);
+  const c2=offs.map(o=>[+(o*p.S).toFixed(3),bias(readFoot(p,g,s,Hg,tilt,face,p.S/2+o*p.S,mode,1))]);
+  $('c2h').textContent=`Bias as the ${cam?'pixel':'footprint'} moves across one row, at ${fm(dIn)}`;
+  chart($('c2'),{xl:'offset from the row centre (m)',yl:qn,series:[{n:'reading',c:css('--acc'),pts:c2}],marker:[+((+$('pos').value)*p.S).toFixed(3),bias(r)],xr:[-p.S/2,p.S/2],zero:1,rpad:70});
+  // view angle inside each image (cameras)
+  if(cam){const ex=[['centre',0,p.raz+90],[`left/right edge (${f1(s.hf/2)}°, across rows)`,s.hf/2,p.raz+90],[`top/bottom edge (${f1(s.vf/2)}°, along rows)`,s.vf/2,p.raz]];
+   const rows=ex.map(([n,a,az])=>{const f=fracs(g,a,az),q=thermal?tTop(p,f)-p.tc:ndviOf(p,f)-(rN?rN.ndvi:0);const f2_=fracs(g,-a,az),q2=thermal?tTop(p,f2_)-p.tc:ndviOf(p,f2_)-(rN?rN.ndvi:0);return`<tr><td>${n}</td><td>${thermal?sg(q):sg2(q)}${a?` / ${thermal?sg(q2):sg2(q2)}`:''}</td></tr>`}).join('');
+   $('edgeBox').innerHTML=`<h3 class="sm" style="margin-top:10px">Bias across one image (field average at that view angle)</h3><table class="t"><tr><th>Part of the image</th><th>${thermal?'°C vs leaves':'NDVI vs nadir at noon'}</th></tr>${rows}</table>`}
+  else $('edgeBox').innerHTML='';
+  $('biasTxt').textContent=cam?`Small pixels swing between leaf and soil as they move across a row; large pixels settle on a mixed value that ${thermal?'is warmer than the leaves':'is lower than the canopy NDVI'}. Image edges see the rows at an angle, so the same crop reads differently at the centre and the edges of every image.`
+   :`Close to the canopy and over the row the footprint holds mostly leaves; further away or over the gap it takes in soil and the bias grows.`}
+}
+function drawWhen(p,s,Hg){
+ const F=p.F,hd=Math.atan(Math.sqrt(Math.tan(s.hf/2*D)**2+Math.tan(s.vf/2*D)**2))/D,o={minEl:+$('minEl').value,tol:+$('tol').value,hd,allowHot:$('allowHot').checked},P=planFly(F,o,false),thermal=!s.ms,noonC=F.toClk(12),C=t=>hhmm(F.toClk(t));
+ const segTxt=sg_=>sg_.map(g=>`${C(g.a)}–${C(g.b)}`).join(' or ');
+ const th=[12,14],inter=P.segs.map(g=>[Math.max(g.a,th[0]),Math.min(g.b,th[1])]).filter(x=>x[1]-x[0]>=.25);
+ let head='',big='',items=[];
+ if(P.maxEl<=0){head='No flight possible';big='The sun does not rise on this date.'}
+ else if(P.segs.length){const best=P.segs.map(g=>g.best).reduce((a,b)=>a.spread<b.spread?a:b);
+  head=thermal?'Thermal camera':'Multispectral camera';
+  big=thermal?`${hhmm(noonC)} – ${hhmm(noonC+2)}`:segTxt(P.segs);
+  if(thermal)items.push(`Fly from solar noon to about two hours after, on a clear and steady day, when stressed and unstressed plants differ most.`);
+  items.push(`Multispectral: ${segTxt(P.segs)}. Best single time ${C(best.h)}: the sun is ${f1(best.el)}° high and red and NIR change by at most ${best.spread.toFixed(0)}% from image centre to edge.`);
+  items.push(inter.length?`One flight for both cameras (Altum or Altum-PT): ${inter.map(x=>`${C(x[0])}–${C(x[1])}`).join(' or ')}, inside both windows.`:`No time suits both cameras on this date: fly thermal ${hhmm(noonC)}–${hhmm(noonC+2)} and multispectral ${segTxt(P.segs)}, or accept the hotspot for a single midday flight.`);
+  const hot=P.st.filter(r=>r.cls==='hot');if(hot.length&&!o.allowHot)items.push(`Avoid ${C(hot[0].h)}–${C(hot[hot.length-1].h)}: the sun is within ${f1(hd)}° of vertical, so the hotspot falls inside each image and reflectance varies most across the frame.`)}
+ else{const cand=P.st.filter(r=>r.spread!=null&&r.el>=Math.min(o.minEl,P.maxEl-2)),best=cand.length?cand.reduce((a,b)=>a.spread<b.spread?a:b):null;
+  head='No ideal window on this date';big=best?`best available ${C(best.h)}`:'—';
+  items.push(P.maxEl<o.minEl?`The sun never reaches ${o.minEl}° (highest ${f1(P.maxEl)}°). Shadows are long all day; fly near ${best?C(best.h):hhmm(noonC)} and expect large differences across each image.`:`Every hour with the sun above ${o.minEl}° either has the hotspot in the image or is uneven across the image by more than ${o.tol}% (see the line under the timeline for which edge). Raise the tolerance, accept the hotspot, or fly a narrower camera.`);
+  if(thermal)items.push(`Thermal: fly from solar noon (${hhmm(noonC)}) to about two hours after.`)}
+ items.push('For repeat surveys, fly at the same clock time (within about 30 minutes) so the sun angle matches between dates.');
+ $('decBox').innerHTML=`<h3>When to fly: ${head}</h3><div class="big">${big}</div><ul>${items.map(t=>`<li>${t}</li>`).join('')}</ul>`;
+ $('decBox').style.borderLeftColor=P.segs.length?'#3aa655':'#f2c94c';
+ const COL={night:'#2a2f36',low:'#b9c1ca',unS:'#6b7fa6',unH:'#e07b39',unX:'#9a8fb8',good:'#3aa655',hot:'#f2c94c'},cl=[];
+ const LBL={night:'night',low:'sun too low',unS:'uneven: shadow side too dark',unH:'uneven: hotspot side too bright',unX:'uneven: side edges',good:'recommended',hot:'hotspot inside the image'};
+ {const W=[];let c=null;for(const r of P.st){if(r.cls&&r.cls.startsWith('un')){if(c&&r.h-c.b<.2){c.b=r.h;c.n[r.cls]=(c.n[r.cls]||0)+1;if(!c.k.includes(r.cls))c.k.push(r.cls)}else W.push(c={k:[r.cls],n:{[r.cls]:1},a:r.h,b:r.h})}else c=null}
+  $('unevTxt').textContent=W.length?'Uneven across the image: '+W.map(w=>`${C(w.a)}–${C(w.b+1/6)} (${w.k.filter(k=>w.n[k]>1||w.k.length===1).sort((x,y)=>w.n[y]-w.n[x]).map(k=>LBL[k].slice(8)).join(' and ')})`).join('; ')+`. Each failed because that edge differs from the image centre by more than ${o.tol}% in red or NIR.`:''}
+ const qa=[];for(let t=5;t<21;t+=1/12){const h=F.toSol(t),q=P.st.reduce((b,x)=>Math.abs(x.h-h)<Math.abs(b.h-h)?x:b,P.st[0]);cl.push((h<4||h>20)?'night':(o.allowHot&&q.cls==='hot'?'good':q.cls));qa.push((h<4||h>20)?null:q)}
+ let segs=[],cur=null;cl.forEach((c,i)=>{if(cur&&cur.c===c)cur.n++;else segs.push(cur={c,n:1,i})});
+ const tip=g=>{const a=5+g.i/12,b=a+g.n/12,Q=qa.slice(g.i,g.i+g.n).filter(Boolean),els=Q.map(x=>x.el),sp=Q.filter(x=>x.spread!=null).map(x=>x.spread);let s=`${LBL[g.c]}, ${hhmm(a)}–${hhmm(b)}`;if(els.length)s+=`; sun ${f1(Math.max(0,Math.min(...els)))}–${f1(Math.max(...els))}° high`;if(sp.length)s+=`; centre-to-edge change ${Math.min(...sp).toFixed(0)}–${Math.max(...sp).toFixed(0)}%`;return s};
+ $('tl').innerHTML=segs.map(g=>`<i title="${tip(g)}" style="width:${g.n/cl.length*100}%;background:${COL[g.c]}"></i>`).join('')+`<b style="position:absolute;left:${(+$('clk').value-5)/16*100}%;top:-3px;bottom:-3px;border-left:3px solid #101418"></b>`;
+ // centre-to-edge change through the day
+ const pts=P.st.filter(r=>r.R);
+ if(pts.length){const t0=F.toClk(pts[0].h),t1=F.toClk(pts[pts.length-1].h),xt=[6,8,10,12,14,16,18,20].filter(t=>t>=Math.floor(t0)&&t<=Math.ceil(t1));
+  chart($('sprCh'),{xl:'local time (h)',yl:'change from centre (%)',series:[{n:'shadow-side edge',c:'#6b7fa6',pts:pts.map(r=>[F.toClk(r.h),r.dk])},{n:'hotspot-side edge',c:'#d4a400',pts:pts.map(r=>[F.toClk(r.h),r.ht])},{n:'side edges',c:css('--sl'),pts:pts.map(r=>[F.toClk(r.h),r.cx]),dash:1},{n:'limit',c:css('--acc'),pts:[[Math.floor(t0),o.tol],[Math.ceil(t1),o.tol]],dash:1}],xr:[Math.floor(t0),Math.ceil(t1)],xticks:xt,vline:+$('clk').value,rpad:118,hx:hhmm});
+  $('sprTxt').textContent=`Largest change in red or NIR between the image centre and an edge ${f1(hd)}° off vertical (half the diagonal field of view). The shadow-side edge looks toward the sun and sees shaded canopy; the hotspot-side edge has the sun behind it and sees sunlit canopy. Recommended times keep both under the limit with the hotspot outside the image.`;
+  if(P.ref)chart($('bandCh'),{xl:'local time (h)',yl:'% of solar noon',series:BANDS.map((b,i)=>({n:b,c:['#3b6fd6','#3aa655','#d63c3c','#a33c6e','#7a4fb3'][i],pts:pts.map(q=>[F.toClk(q.h),q.R[i]/P.ref[i]*100])})),xr:[Math.floor(t0),Math.ceil(t1)],xticks:xt,vline:noonC,rpad:80,hx:hhmm})}
+ else{$('sprCh').innerHTML='';$('bandCh').innerHTML=''}
+ // NDVI by clock time and camera tilt (facing from step 2; negative tilt = opposite side)
+ {const face=+segVal('face'),HRS=[],TL=[];for(let c=6;c<=19;c++)HRS.push(c);for(let a=-60;a<=60;a+=10)TL.push(a);
+  const key=JSON.stringify([F.lat,F.lon,F.ds,F.tz,p.ta,p.ws,p.S,p.hh,p.hb,p.lai,p.tree,p.raz,face]);
+  if(heatCache.key!==key)heatCache={key,grid:HRS.map(c=>{const q=scene(F.toSol(c),F);if(q.sz>88)return null;const gq=geom(q);return TL.map(a=>ndviOf(q,fracs(gq,a,face,70,24)))})};
+  const G=heatCache.grid,all=G.filter(Boolean).flat(),lo=Math.min(...all),hi=Math.max(...all),YEL=[250,232,92],GRN=[26,110,40];
+  const ch=HRS.reduce((b,h,i)=>Math.abs(h-+$('clk').value)<Math.abs(HRS[b]-+$('clk').value)?i:b,0),ct=TL.reduce((b,a,i)=>Math.abs(a-+$('tilt').value)<Math.abs(TL[b]-+$('tilt').value)?i:b,0),noonRow=HRS.reduce((b,h,i)=>Math.abs(h-noonC)<Math.abs(HRS[b]-noonC)?i:b,0);
+  $('ndHeat').innerHTML=`<thead><tr><th>time \\ tilt</th>${TL.map(a=>`<th>${a}°</th>`).join('')}</tr></thead><tbody>`+G.map((row,i)=>`<tr><th>${HRS[i]}:00</th>${row?row.map((v,j)=>{const co=lerp(YEL,GRN,(v-lo)/(hi-lo||1)),dk=co[0]*.3+co[1]*.6+co[2]*.1<120;return`<td class="${i===ch&&j===ct?'cur':''}" style="background:${rgb(co)};color:${dk?'#fff':'#101418'}${i===noonRow&&TL[j]===0?';text-decoration:underline':''}">${v.toFixed(2)}</td>`}).join(''):`<td colspan="${TL.length}" class="sl">sun below the horizon</td>`}</tr>`).join('')+'</tbody>';
+  const fn=['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(face/45)%8]+` (${face}°)`;
+  $('ndTxt').textContent=`Camera tilted toward the ${fn} (positive) or the opposite side (negative), rows ${rowTxt(p.raz)}. Yellow = ${lo.toFixed(2)}, green = ${hi.toFixed(2)}. Underlined: nadir nearest solar noon; outlined: current time and tilt. The crop is the same in every cell.`}
+ // recommended windows through the year (after the page paints)
+ {const job=++yearJob;$('year').innerHTML='<p class="sm sl">Working out the year…</p>';const loc=LOCS[+$('loc').value],yy=F.ds.slice(0,4);
+  setTimeout(()=>{if(job!==yearJob)return;let html='';
+   for(let m=1;m<=12;m++){const md=`${yy}-${String(m).padStart(2,'0')}-15`,tzm=loc[3]?(tzOff(loc[3],md)??F.tz):F.tz,Fm=field(md,tzm),Q=planFly(Fm,o,false),Lp=v=>clamp((v-5)/16*100,0,100);
+    let bar_='';const hot=Q.st.filter(r=>r.cls==='hot');
+    if(hot.length){const ha=Fm.toClk(hot[0].h),hb=Fm.toClk(hot[hot.length-1].h);bar_+=`<i title="hotspot inside the image, ${hhmm(ha)}–${hhmm(hb)}" style="left:${Lp(ha)}%;width:${Lp(hb)-Lp(ha)}%;background:#f2c94c"></i>`}
+    {const UC={unS:['#6b7fa6','uneven: shadow side too dark'],unH:['#e07b39','uneven: hotspot side too bright'],unX:['#9a8fb8','uneven: side edges']};let ru=null;const runs=[];for(const r of Q.st){if(UC[r.cls]){if(ru&&ru.c===r.cls&&r.h-ru.b<.2)ru.b=r.h;else runs.push(ru={c:r.cls,a:r.h,b:r.h})}else ru=null}
+     for(const g of runs){const a=Fm.toClk(g.a),b=Fm.toClk(g.b+1/6);bar_+=`<i title="${UC[g.c][1]}, ${hhmm(a)}–${hhmm(b)}" style="left:${Lp(a)}%;width:${Math.max(.6,Lp(b)-Lp(a))}%;background:${UC[g.c][0]}"></i>`}}
+    for(const g of Q.segs){const a=Fm.toClk(g.a),b=Fm.toClk(g.b);bar_+=`<i title="recommended, ${hhmm(a)}–${hhmm(b)}" style="left:${Lp(a)}%;width:${Math.max(.6,Lp(b)-Lp(a))}%;background:#3aa655"></i>`}
+    const n12=Fm.toClk(12);bar_+=`<b title="solar noon ${hhmm(n12)}" style="position:absolute;left:${Lp(n12)}%;top:0;bottom:0;border-left:2px solid #101418"></b>`;
+    const txt=Q.segs.length?Q.segs.map(g=>`${hhmm(Fm.toClk(g.a))}–${hhmm(Fm.toClk(g.b))}`).join(', '):'no window';
+    html+=`<div class="mrow"><span>${new Date(md+'T12:00:00Z').toLocaleString('en-US',{month:'short',timeZone:'UTC'})}</span><div class="tr">${bar_}</div><em>${txt}</em></div>`}
+   $('year').innerHTML=html+`<div class="tlax" style="margin-left:3.1em;margin-right:13em"><span>5:00</span><span>13:00</span><span>21:00</span></div><p class="sm sl" style="margin:4px 0 0">The 15th of each month, local clock time${loc[3]?' with daylight saving':''}, with the settings above and the same calculation as the single day (pick the 15th to compare). Green: recommended; yellow: hotspot inside the image; orange: uneven, hotspot side too bright; blue-grey: uneven, shadow side too dark; lilac: uneven, side edges; black line: solar noon.</p>`},40)}
+ // flight plan
+ const Wd=2*Hg*Math.tan(s.hf/2*D),Ld=2*Hg*Math.tan(s.vf/2*D),gsd=Wd/s.nx,fo=+$('fo').value/100,so=+$('so').value/100,v=+$('spd').value,ci=+$('ci').value;
+ const line=Wd*(1-so),photo=Ld*(1-fo),need=photo/v,blur=v*s.ex/gsd;
+ $('kFlight').innerHTML=`<div><b>${fm(line)}</b><span>line spacing</span></div><div><b>${fm(photo)}</b><span>between photos</span></div><div><b>${need.toFixed(1)} s</b><span>photo interval needed</span></div><div><b>${blur.toFixed(2)} px</b><span>motion blur</span></div><div><b>${(line*v*60/1e4).toFixed(2)} ha/min</b><span>coverage</span></div>`;
+ const w=[];if(need<ci)w.push(`The camera captures every ${ci} s but needs ${need.toFixed(1)} s: fly slower than ${(photo/ci).toFixed(1)} m/s, higher, or with less front overlap.`);
+ if(blur>.5)w.push(`Motion blur ${blur.toFixed(2)} px: fly slower than ${(.5*gsd/s.ex).toFixed(1)} m/s.`);
+ $('wFlight').innerHTML=w.map(t=>`<p><b>Check:</b> ${t}</p>`).join('')||'<p>The camera keeps up and blur is small.</p>';
+ recPlan(p,s,P,o,thermal,noonC)}
+const rowTxt=a=>{a=((+a%180)+180)%180;const n=['north–south','NNE–SSW','NE–SW','ENE–WSW','east–west','ESE–WNW','SE–NW','SSE–NNW'][Math.round(a/22.5)%8];return `${a}° (${n})`};
+const PTS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'],pt=a=>PTS[Math.round(((a%360)+360)%360/22.5)%16];
+function recPlan(p,s,P,o,thermal,noonC){const F=p.F,cl=F.toSol(+$('clk').value);
+ let tf,a,b,why;
+ if(thermal){a=12;b=14;tf=13;why='thermal window, solar noon to two hours after'}
+ else if(P.segs.length){const g=P.segs.find(g=>cl>=g.a-1e-6&&cl<=g.b+1/6)||P.segs.reduce((x,y)=>y.b-y.a>x.b-x.a?y:x);a=g.a;b=g.b+1/6;tf=(a+b)/2;why=P.segs.includes(g)&&cl>=g.a-1e-6&&cl<=g.b+1/6?'the window that holds your clock time':'the longest window of the day'}
+ else{const c=P.st.filter(r=>r.spread!=null&&r.el>=Math.min(o.minEl,P.maxEl-2)).reduce((x,y)=>x&&x.spread<y.spread?x:y,null);tf=c?c.h:12;a=tf-.25;b=tf+.25;why='best available time, no ideal window'}
+ const q=scene(tf,F),saz=((q.saz%360)+360)%360,el=90-q.sz,st=P.st.reduce((x,y)=>Math.abs(y.h-tf)<Math.abs(x.h-tf)?y:x,P.st[0]),sp=st.spread||0;
+ // flight direction: along the sun azimuth, snapped to the rows when within 20 degrees
+ const sunAx=saz%180,rowAx=((p.raz%180)+180)%180,dd=Math.abs(((sunAx-rowAx+90)%180+180)%180-90);let fl=Math.round(sunAx/5)*5%180,useRow=false;if(dd<=20){fl=rowAx;useRow=true}
+ // overlaps
+ let fo_,so_;if(thermal){fo_=85;so_=80}else if(sp<15){fo_=75;so_=70}else if(sp<25){fo_=80;so_=75}else{fo_=85;so_=80}
+ if(el<35){so_+=5}fo_=Math.min(90,fo_);so_=Math.min(90,so_);
+ // altitude from canopy width
+ const w=Math.max(.05,p.w),tgt=thermal?w/3:w/10,Hn=tgt*s.nx/(2*Math.tan(s.hf/2*D)),H=Math.max(20,Math.min(120,Math.round(Hn/5)*5));
+ const Wd=2*H*Math.tan(s.hf/2*D),Ld=2*H*Math.tan(s.vf/2*D),gsd=Wd/s.nx,ci=+$('ci').value,line=Wd*(1-so_/100),photo=Ld*(1-fo_/100);
+ const vCap=photo/ci*.9,vBlur=.5*gsd/s.ex,vMax=thermal?12:10,v=Math.max(1,Math.min(vMax,vCap,vBlur)),rate=line*v*60/1e4,win=(b-a)*60;
+ $('recKey').innerHTML=`<div class="hi"><b>${String(fl).padStart(3,'0')}°–${String(fl+180).padStart(3,'0')}°</b><span>flight lines (${pt(fl)}–${pt(fl+180)})</span></div><div><b>${H} m</b><span>altitude, ${fm(gsd)} pixels</span></div><div><b>${fo_}% / ${so_}%</b><span>front / side overlap</span></div><div><b>${v.toFixed(1)} m/s</b><span>speed</span></div><div><b>${(rate*60).toFixed(0)} ha/h</b><span>coverage; window ${Math.round(win)} min</span></div>`;
+ const L=[];
+ L.push(`Planned for ${hhmm(F.toClk(tf))} (${why}): sun ${f1(el)}° high at ${saz.toFixed(0)}° (${pt(saz)}).`);
+ L.push(useRow?`Lines follow the rows (${rowAx}°), which are within 20° of the sun direction, so the camera's wide side looks across the rows.`:`Lines run toward and away from the sun, so the ${thermal?'warm (sunlit) and cool (shaded) sides':'bright and dark sides'} of each photo fall along each line, where overlap is highest. The sun moves about 10–15° per hour; recheck for a different time.`);
+ L.push(thermal?`Altitude gives pixels about a third of the canopy width (${fm(w)}), so many pixels hold canopy alone.`:`Altitude gives pixels about a tenth of the canopy width (${fm(w)}).`+(Hn>120?' Higher would still be fine for the canopy, but 120 m (400 ft) is the usual legal limit.':''));
+ if(!thermal&&s.id&&/^(alt|pt)ms$/.test(s.id)){const th=sensById(s.id==='altms'?'altth':'ptth'),Ht=Math.max(20,Math.min(120,Math.round(w/3*th.nx/(2*Math.tan(th.hf/2*D))/5)*5));L.push(`If you also want thermal from the same flight, fly at ${Ht} m instead, which gives ${fm(2*Ht*Math.tan(th.hf/2*D)/th.nx)} thermal pixels. The multispectral bands are still sharp at that height.`)}
+ if(Hn<20)L.push(`The canopy is too narrow for pure pixels above 20 m; expect mixed pixels or use a higher-resolution camera.`);
+ L.push(thermal?`Thermal needs 85/80% overlap: thermal photos have little texture and few pixels to match.`:sp>=25?`The edge-to-centre change at this time is ${sp.toFixed(0)}%, so overlap is raised to let the mosaic use photo centres.`:`The edge-to-centre change at this time is ${sp.toFixed(0)}%, so standard overlap is enough.`);
+ if(el<35)L.push(`Side overlap is raised by 5% for low sun and long shadows.`);
+ L.push(`Speed is limited by ${v>=vMax-1e-6?`a ${vMax} m/s cap${thermal?'':' that keeps the light sensor close to level'}`:vCap<=vBlur?`the ${ci} s capture interval`:'motion blur'}.`);
+ L.push(`At this altitude and speed the drone covers about ${(rate*win).toFixed(0)} ha within the ${Math.round(win)}-minute window, allowing nothing for turns.`);
+ $('recList').innerHTML=L.map(t=>`<li>${t}</li>`).join('');
+ // compass
+ const R=80,cx=110,cy=110,P_=(ang,r)=>[cx+r*Math.sin(ang*D),cy-r*Math.cos(ang*D)];let g=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--ln)" stroke-width="2"/>`;
+ for(let k=0;k<16;k++){const[x1,y1]=P_(k*22.5,R-(k%4?4:9)),[x2,y2]=P_(k*22.5,R);g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--sl)" stroke-width="${k%4?1:2}"/>`}
+ for(const[k,t]of[[0,'N'],[90,'E'],[180,'S'],[270,'W']]){const[x,y]=P_(k,R+21);g+=`<text x="${x}" y="${y+4}" text-anchor="middle">${t}</text>`}
+ for(let k=-3;k<=3;k++){const off=k*14,[ox,oy]=[Math.cos(rowAx*D)*off,Math.sin(rowAx*D)*off],[a1,b1]=P_(rowAx,R-14),[a2,b2]=P_(rowAx+180,R-14);g+=`<line x1="${a1+ox}" y1="${b1+oy}" x2="${a2+ox}" y2="${b2+oy}" stroke="#3aa655" stroke-width="1.5" stroke-dasharray="3 4" opacity=".7"/>`}
+ for(let k=-1;k<=1;k++){const off=k*22,[ox,oy]=[Math.cos(fl*D)*off,Math.sin(fl*D)*off],[a1,b1]=P_(fl,R-22),[a2,b2]=P_(fl+180,R-22);g+=`<line x1="${a2+ox}" y1="${b2+oy}" x2="${a1+ox}" y2="${b1+oy}" stroke="#2f6fd6" stroke-width="3" marker-end="url(#ah)" marker-start="url(#ah2)"/>`}
+ const[sx,sy]=P_(saz,R);g+=`<line x1="${cx}" y1="${cy}" x2="${sx}" y2="${sy}" stroke="#EF9F27" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="${sx}" cy="${sy}" r="10" fill="#EF9F27"/>`;
+ $('compass').innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f6fd6"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M10 0L0 5L10 10z" fill="#2f6fd6"/></marker></defs>`+g+`<text class="s" x="110" y="236" text-anchor="middle">sun ● · flight lines ↔ · rows ┄ (drag)</text>`}
+{const cp=$('compass');let drag=false;const setRow=e=>{const r=cp.getBoundingClientRect(),x=(e.clientX-r.left)*220/r.width-110,y=(e.clientY-r.top)*240/r.height-110;if(Math.hypot(x,y)<8)return;let a=Math.round(Math.atan2(x,-y)/D);a=((a%180)+180)%180;const el=$('rdir');if(+el.value!==a){el.value=a;el.dispatchEvent(new Event('input',{bubbles:true}))}};
+ cp.style.cursor='grab';cp.style.touchAction='none';cp.addEventListener('pointerdown',e=>{drag=true;cp.setPointerCapture(e.pointerId);setRow(e)});cp.addEventListener('pointermove',e=>{if(drag)setRow(e)});cp.addEventListener('pointerup',()=>drag=false);cp.addEventListener('pointercancel',()=>drag=false)}
+
+/* ================= tab 2: thermal bias from pixel size ================= */
+const RES=.25,N=1600;let FL,FE,FV,FZ,fieldKey='',sel=[130,170],psi=3,PS=[.25,.5,1,2,5,10,30,70,100];
+function psChips(){const all=[...PS.map(v=>[v,v<1?v*100+' cm':v+' m'])];$('psChips').innerHTML=all.map(([v,l],i)=>`<button class="chip" data-v="${i}" aria-pressed="${i===psi}">${l}</button>`).join('')+`<button class="chip" data-v="mine" aria-pressed="${psi==='mine'}">Your sensor (${fm(footSize)})</button>`}
+function buildField(p){const key=JSON.stringify([p.ta,p.ws,p.S,p.hh,p.hb,p.lai,p.tree,p.raz,Math.round(p.sz),Math.round(p.saz),p.rh]);if(key===fieldKey)return;fieldKey=key;
+ FL=new Float32Array(N*N);FE=new Float32Array(N*N);FV=new Uint8Array(N*N);FZ=new Uint8Array(N*N);
+ const r=rng(7),g=geom(p),ns=p.raz===0,rad=Math.max(.15,Math.cos(p.sz*D)),tcOf=w=>p.ta+(-3.5+9*w)*rad,wd=Math.min(1,p.ws+.45),tz=Math.tan(Math.min(p.sz,85)*D),sh=Math.sin(p.saz*D),chh=-Math.cos(p.saz*D),sOff=[-tz*2.5*sh,-tz*2.5*chh];
+ for(let j=0;j<N;j++){const y=(j+.5)*RES;for(let i=0;i<N;i++){const x=(i+.5)*RES,k=j*N+i,sm=.6*Math.sin(x/23)*Math.cos(y/31)+.4*Math.sin((x+y)/47),nz=r()-.5;let t,e=p.es,v=0,z=0;
+  if(y<60){t=p.ta-3*rad+sm*.8+nz*.4;e=.985;v=1}else if(x<60){t=p.tss+4+sm*1.5+nz;e=.93}else if(x>=340&&x<348){t=p.ta+22*rad+nz*.6;e=.95}
+  else if(x>=348){const cx=Math.round(x/6.4)*6.4,cy=Math.round(y/6.4)*6.4;if((x-cx)**2+(y-cy)**2<2.6**2){t=p.ta-rad+nz*.4;e=.98;v=1}else{const sx=Math.round((x-sOff[0])/6.4)*6.4+sOff[0],sy=Math.round((y-sOff[1])/6.4)*6.4+sOff[1];t=((x-sx)**2+(y-sy)**2<2.6**2?p.tsh:p.tss)+sm+nz}}
+  else if(y>=340){t=p.tss+1+sm+nz}else if(x<64||x>336||y<64||y>336){t=p.tss+sm+nz;z=4}
+  else{z=x<200?1:y<250?2:3;const u=ns?x:y,a=ns?y:x,row=Math.floor(u/p.S),d=u-(row+.5)*p.S,wF=z===3?p.w*.45:p.w,gap=hashF(row,Math.floor(a/.45))<.035;
+   const hw=wF/2*(gap?.25:(.82+.12*Math.sin(a*2.3+row*1.7)+.08*Math.sin(a*6.1+row*.4))),wet=(x-120)**2+(y-170)**2<110,tcz=tcOf(z===2?wd:p.ws);
+   if(p.S<1){const lf=clamp(2*hw/p.S,0,1),fs=(1-lf)*.6,fh=(1-lf)*.4,parts=[[lf*.6,p.ec,tcz+p.dl/2],[lf*.4,p.ec,tcz-p.dl/2],[fs,p.es,(wet?p.tsh-1:p.tss+sm*1.5)+nz],[fh,p.es,p.tsh+nz*.5]];e=parts.reduce((a_,q)=>a_+q[0]*q[1],0);t=Bi(parts.reduce((a_,q)=>a_+q[0]*q[1]*B(q[2]),0)/e);v=r()<lf?1:0}
+   else if(Math.abs(d)<=hw){const lit=d*Math.sign(g.ts||1)>-.35*hw||p.sz<8;t=tcz+(lit?p.dl/2:-p.dl/2)+sm*.4+nz*.3;e=p.ec;v=1}
+   else{const shd=shadeAt(g,d,hw);t=shd?(wet?p.tsh-2:p.tsh)+nz*.5:(wet?p.tsh-1:p.tss+sm*1.5)+nz}}
+  FL[k]=e*B(t);FE[k]=e;FV[k]=v;FZ[k]=z}}}
+function aggregate(n){const Gn=Math.ceil(N/n),L=new Float64Array(Gn*Gn),E=new Float64Array(Gn*Gn),V=new Float64Array(Gn*Gn),C=new Float64Array(Gn*Gn),Z=Array.from({length:5},()=>new Float64Array(Gn*Gn));
+ for(let j=0;j<N;j++){const gj=Math.floor(j/n)*Gn;for(let i=0;i<N;i++){const k=j*N+i,q=gj+Math.floor(i/n);L[q]+=FL[k];E[q]+=FE[k];V[q]+=FV[k];C[q]++;Z[FZ[k]][q]++}}
+ const T=new Float32Array(Gn*Gn);for(let q=0;q<T.length;q++)T[q]=Bi(L[q]/E[q]);return{Gn,n,T,V,C,Z}}
+function stats(A){let s1=0,s2=0,c1=0,m1=0,c2=0,m2=0,pure=0,cont=0,tot=0,ta=0;
+ for(let q=0;q<A.T.length;q++){const c=A.C[q],t=A.T[q],inF=(A.Z[1][q]+A.Z[2][q]+A.Z[3][q]+A.Z[4][q])/c;if(A.Z[1][q]===c){c1++;m1+=t}if(A.Z[2][q]===c){c2++;m2+=t}
+  if(inF>.5){tot++;s1+=t;s2+=t*t}if(inF>0){ta++;if(A.V[q]/c>.9&&A.Z[0][q]===0)pure++;if(A.Z[0][q]>0)cont++}}
+ const mean=s1/tot;return{sd:Math.sqrt(Math.max(0,s2/tot-mean*mean)),irr:c1?m1/c1:NaN,dfc:c1&&c2?m2/c2-m1/c1:NaN,pure:pure/ta*100,cont:cont/ta*100}}
+let resCache={key:'',rows:null};
+function drawRes(){const p=scene(),ps=psi==='mine'?footSize:PS[psi],n=Math.max(1,Math.round(ps/RES));psChips();buildField(p);const A=aggregate(n),lo=Math.min(p.ta-6,p.tc-3),hi=Math.max(p.tss+6,p.ta+24),col=q=>ramp((A.T[q]-lo)/(hi-lo));
+ const cv=$('map'),w=cv.clientWidth||520,[c]=fit(cv,w),Gd=Math.min(A.Gn,800),img=c.createImageData(Gd,Gd),f=A.Gn/Gd;
+ for(let j=0;j<Gd;j++)for(let i=0;i<Gd;i++){const co=col(Math.floor(j*f)*A.Gn+Math.floor(i*f));img.data.set([co[0],co[1],co[2],255],(j*Gd+i)*4)}
+ const oc=new OffscreenCanvas(Gd,Gd);oc.getContext('2d').putImageData(img,0,0);c.imageSmoothingEnabled=false;c.drawImage(oc,0,0,w,w);
+ const s=w/400;c.strokeStyle='#ffd84a';c.lineWidth=2.5;c.strokeRect((sel[0]-15)*s,(sel[1]-15)*s,30*s,30*s);c.font='700 12px Manrope,system-ui,sans-serif';c.fillStyle='#fff';c.strokeStyle='rgba(0,0,0,.65)';c.lineWidth=3;
+ for(const[t,x,y]of[['alfalfa',8,30],['fallow',8,200],['well watered',72,84],['drier block',212,84],['young',212,330],['orchard',352,200]]){c.strokeText(t,x*s,y*s);c.fillText(t,x*s,y*s)}
+ $('lgLo').textContent=lo.toFixed(0)+' °C';$('lgHi').textContent=hi.toFixed(0)+' °C';{const lc=$('lgBar').getContext('2d');for(let i=0;i<300;i++){lc.fillStyle=rgb(ramp(i/299));lc.fillRect(i,0,1,12)}}
+ {const[ic,iw,ih]=fit($('inset'),260),x0=sel[0]-15,y0=sel[1]-15,im=ic.createImageData(150,150);
+  for(let j=0;j<150;j++)for(let i=0;i<150;i++){const fx=clamp(Math.floor((x0+i*.2)/RES),0,N-1),fy=clamp(Math.floor((y0+j*.2)/RES),0,N-1),co=col(Math.floor(fy/n)*A.Gn+Math.floor(fx/n));im.data.set([co[0],co[1],co[2],255],(j*150+i)*4)}
+  const o2=new OffscreenCanvas(150,150);o2.getContext('2d').putImageData(im,0,0);ic.imageSmoothingEnabled=false;const sz=Math.min(iw,ih);ic.drawImage(o2,(iw-sz)/2,0,sz,sz);
+  const q=Math.floor(clamp(Math.floor(sel[1]/RES),0,N-1)/n)*A.Gn+Math.floor(clamp(Math.floor(sel[0]/RES),0,N-1)/n);$('insetTxt').textContent=`Zoom box, 30 m across, at ${fm(ps)} pixels. Centre pixel ${f1(A.T[q])} °C, ${(A.V[q]/A.C[q]*100).toFixed(0)}% vegetation.`}
+ const st=stats(A),trueD=(Math.min(1,p.ws+.45)-p.ws)*9*Math.max(.15,Math.cos(p.sz*D));
+ $('resKey').innerHTML=`<div class="hi"><b>${sg(st.irr-p.tc)} °C</b><span>watered-block pixels vs leaf temperature</span></div><div><b>${Number.isFinite(st.dfc)?f1(st.dfc):'n/a'} °C</b><span>drier minus watered block; leaves differ by ${f1(trueD)}</span></div><div><b>${st.pure.toFixed(0)}%</b><span>pure canopy pixels</span></div>`;
+ if(resCache.key!==fieldKey)resCache={key:fieldKey,rows:PS.map(v=>[v,stats(aggregate(Math.max(1,Math.round(v/RES))))])};
+ const R=resCache.rows,xt=[.25,1,5,30,100];
+ chart($('rc1'),{xlog:1,xticks:xt,xl:'pixel size (m)',yl:'°C',series:[{n:'watered pixel − leaf',c:css('--tl'),pts:R.map(([v,s_])=>[v,s_.irr-p.tc])},{n:'drier − watered',c:css('--acc'),pts:R.map(([v,s_])=>[v,s_.dfc])},{n:'pixel spread (SD)',c:css('--sl'),pts:R.map(([v,s_])=>[v,s_.sd]),dash:1}],vline:ps,zero:1,rpad:140});
+ chart($('rc2'),{xlog:1,xticks:xt,xl:'pixel size (m)',yl:'% of pixels',series:[{n:'pure canopy',c:css('--tl'),pts:R.map(([v,s_])=>[v,s_.pure])},{n:'mixed with other land',c:css('--acc'),pts:R.map(([v,s_])=>[v,s_.cont])}],vline:ps,yr:[0,100],rpad:140})}
+$('map').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();sel=[clamp((e.clientX-r.left)/r.width*400,15,385),clamp((e.clientY-r.top)/r.height*400,15,385)];drawRes()});
+
+/* ================= tab 3: thermal correction ================= */
+let slantNow=60;
+function drawAtm(){const p=scene(),d=10**+$('adist').value,tt=p.tc,et=+$('etar').value,es=+$('eset').value,rh=p.rh,tsky=skyT(p.ta,rh),Lo=et*B(tt)+(1-et)*B(tsky);
+ const sense=(dd,h)=>{const tau=tauFlir(dd,p.ta,h);return tau*Lo+(1-tau)*B(p.ta)},tau=tauFlir(d,p.ta,rh),Ls=sense(d,rh),raw=Bi(Ls),tRefl=$('rcor').checked?tsky:p.ta,tauE=$('acor').checked?tau:1;
+ const tcor=Bi(((Ls-(1-tauE)*B(p.ta))/tauE-(1-es)*B(tRefl))/es),errA=raw-Bi(Lo),errE=Bi((Lo-(1-es)*B(tRefl))/es)-tt;
+ $('atmKey').innerHTML=`<div class="hi"><b>${f1(tcor)} °C</b><span>sensor reading</span></div><div><b>${f1(tt)} °C</b><span>true leaf temperature</span></div><div><b>${sg(tcor-tt)}</b><span>error (°C)</span></div><div><b>${(tau*100).toFixed(1)}%</b><span>signal through the air</span></div>`;
+ const mx=Math.max(Math.abs(errA),Math.abs(errE),.5);
+ $('atmBars').innerHTML=bar('Air in the path',Math.abs(errA)/mx,'var(--tl)',sg(errA))+bar('Emissivity, sky',Math.abs(errE)/mx,'var(--acc)',sg(errE))+`<p class="sm sl" style="margin:.3em 0">Sky ${f1(tsky)} °C, air ${p.ta} °C, humidity ${rh}%. Uncorrected blackbody reading ${f1(raw)} °C.</p>`;
+ const Ds=[];for(let e=-.3;e<=2.5;e+=.1)Ds.push(10**e);
+ chart($('atmChart'),{xlog:1,xticks:[1,3,10,30,100,300],xl:'distance to the target (m)',yl:'uncorrected − true (°C)',series:[20,50,80].map((h,i)=>({n:`RH ${h}%`,c:[css('--tl'),css('--sl'),css('--acc')][i],pts:Ds.map(dd=>[dd,Bi(sense(dd,h))-tt])})),marker:[d,raw-tt],zero:1})}
+$('useDist').addEventListener('click',()=>{$('adist').value=Math.log10(clamp(slantNow,.5,300));outs();drawAtm()});
+
+/* ================= light and timing ================= */
+const LX=[{loc:0,date:'2026-07-15'},{loc:0,date:'2026-04-15'},{loc:0,date:'2026-12-15'},{loc:4,date:'2026-06-21'},{loc:2,date:'2026-08-15'}];
+const VERD={night:'night',low:'sun too low',hot:'hotspot inside the photo',unS:'uneven: shadow side too dark',unH:'uneven: hotspot side too bright',unX:'uneven: side edges',good:'fly'};
+function drawLight(){const p=scene(),F=p.F;let s=sensorNow();const alt=!(s.t==='cam'&&s.ms);if(alt)s=sensById('altms');
+ const hd=Math.atan(Math.sqrt(Math.tan(s.hf/2*D)**2+Math.tan(s.vf/2*D)**2))/D,o={minEl:+$('minEl').value,tol:+$('tol').value,hd,allowHot:false},P=planFly(F,o,false);
+ const l=LOCS[+$('loc').value];$('lxNote').textContent=`${$('loc').value==='7'?'Custom location':l[0]}, ${$('date').value}, ${alt?'Altum multispectral (your sensor is not a multispectral camera)':s.n||'your camera'}, tolerance ${o.tol}%, minimum sun ${o.minEl}°. Change the site, date or crop in tab 1, or pick an example.`;
+ const rows=[],cl=+$('clk').value;for(let c=6;c<=19;c++){const h=F.toSol(c),r=P.st.reduce((b,x)=>Math.abs(x.h-h)<Math.abs(b.h-h)?x:b,P.st[0]);if(!r||r.el<=0)continue;const q=scene(h,F),nd=ndviOf(q,fracs(geom(q),0,0,70,24));
+  rows.push(`<tr class="${Math.round(cl)===c?'now':''}"><td>${c}:00</td><td>${f1(r.el)}°</td><td>${r.dk!=null?r.dk.toFixed(0)+'%':'—'}</td><td>${r.ht!=null?r.ht.toFixed(0)+'%':'—'}</td><td>${nd.toFixed(2)}</td><td>${r.R&&P.ref?(r.R[2]/P.ref[2]*100).toFixed(0)+'%':'—'}</td><td class="v">${VERD[r.cls]||r.cls}</td></tr>`)}
+ $('lxTab').innerHTML='<thead><tr><th>Time</th><th>Sun</th><th>Dark edge</th><th>Bright edge</th><th>NDVI</th><th>Red</th><th style="text-align:left">Verdict</th></tr></thead><tbody>'+rows.join('')+'</tbody>'}
+$('lxBtns').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(!b)return;const x=LX[+b.dataset.ex],cur=segVal('plt')==='uav'?$('sens').value:'altms';applySetup({...x,sens:sensById(cur).ms?cur:'altms',tab:'light'});document.querySelectorAll('#lxBtns .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));drawLight()});
+
+/* ================= glossary ================= */
+const GLOSS=[
+ ['Light and heat',[
+  ['Reflectance','Share of incoming sunlight a surface sends back in a band, from 0 to 100%. Multispectral cameras measure it after calibration with a reference panel.'],
+  ['Band','A narrow range of wavelengths a camera records, such as blue, green, red, red edge and near-infrared (NIR) on the Altum.'],
+  ['NDVI','(NIR − red) / (NIR + red). High for dense green canopy, low for soil. Shadows lower red more than NIR, so NDVI rises in shade.'],
+  ['Brightness temperature','The temperature a thermal sensor reports, assuming the surface emits like a perfect emitter. It mixes the radiance of everything in view.'],
+  ['Emissivity (ε)','How well a surface emits thermal radiation compared with a perfect emitter: about 0.98 for leaves, 0.93 to 0.95 for dry soil. Below 1, part of the signal is reflected sky.'],
+  ['Sky temperature','The apparent temperature of the sky seen from the ground. A clear, dry sky is much colder than the air, which matters when emissivity is below 1.'],
+  ['Atmospheric transmittance','Share of the target signal that passes through the air to the sensor. Falls with distance and humidity; the air adds its own emission at air temperature.'],
+  ['CWSI','Crop water stress index: where the canopy temperature sits between a well-watered (0) and a non-transpiring (1) reference. Soil in the pixel inflates it.']]],
+ ['Sun and view geometry',[
+  ['Nadir','Looking straight down. Tilt or view angle is measured from nadir.'],
+  ['Sun elevation and zenith','Elevation is the sun\'s height above the horizon; zenith is 90° minus elevation.'],
+  ['Solar noon','The moment the sun is highest. It differs from 12:00 clock time because of longitude, time zone, daylight saving and the equation of time.'],
+  ['Facing (azimuth)','Compass direction the sensor looks toward. With north–south rows, facing east or west looks across the rows.'],
+  ['Principal plane','The vertical plane that contains the sun. Reflectance changes most with view angle in this plane.'],
+  ['Hotspot','Bright spot seen when the sun is directly behind the sensor: every shadow hides behind the object that casts it. Inside a UAV image it makes one part of each photo brighter and lowers NDVI there.'],
+  ['Uneven across the image','A time the tool rejects because one edge of the photo differs from the centre by more than the tolerance in red or NIR. The edge facing the sun reads dark (shaded plant sides); the edge facing away reads bright as the hotspot nears the frame, often an hour or two before it enters.'],
+  ['Shadow side (dark spot)','The part of the view looking toward the sun, where the sensor sees the shaded sides of plants. It reads darker than the image centre, most strongly with low sun.'],
+  ['BRDF','Bidirectional reflectance distribution function: how reflectance changes with sun and view directions. The hotspot is one feature of it.']]],
+ ['Sensors and pixels',[
+  ['Field of view (FOV)','The angle a sensor sees. Cameras give a horizontal and vertical FOV; radiometers give a half-angle measured from the centre of the view.'],
+  ['Half-angle','For an Apogee radiometer, the angle from the centre of view to the edge of the circle that holds 98% of the signal: 22°, 18° or 14°.'],
+  ['IFOV','Instantaneous field of view: the angle seen by one pixel. Ground pixel size is height × IFOV.'],
+  ['GSD','Ground sample distance: the size of one pixel on the ground. Doubles when the flight height doubles.'],
+  ['Footprint','The ground area a sensor or one image covers. Tilting stretches it into an ellipse (circular radiometer) or a trapezoid (horizontal radiometer or camera).'],
+  ['Pure and mixed pixels','A pure canopy pixel holds only leaves; a mixed pixel also holds soil or shadow. Pixels need to be several times smaller than the canopy width to be pure.'],
+  ['Point spread function','How a sensor spreads the signal from one spot over neighbouring pixels, so a pixel also picks up its surroundings.'],
+  ['Microbolometer','The detector in uncooled thermal cameras such as the Altum. It needs 15 to 30 minutes after power-on to settle.']]],
+ ['Flight and field practice',[
+  ['Front and side overlap','How much each photo shares with the next one along a line (front) and with the next line (side). Thermal mapping needs more overlap than multispectral.'],
+  ['Line spacing','Distance between flight lines: image width × (1 − side overlap).'],
+  ['Motion blur','Smearing caused by movement during exposure: speed × exposure time, in pixels. Keep it under about half a pixel.'],
+  ['Calibration panel','A target of known reflectance photographed before and after a flight to convert images to reflectance.'],
+  ['Downwelling light sensor (DLS)','A sensor on top of the UAV that records incoming light, used to correct for changing light during the flight.'],
+  ['Leaf area index (LAI)','Leaf area per unit ground area. Ground cover follows roughly 1 − e^(−0.5·LAI).'],
+  ['Canopy cover','Share of the ground covered by canopy seen from above.'],
+  ['Row spacing','Distance between row centres. Narrow rows close quickly; wide rows leave hot soil in view for longer.']]]];
+function drawGloss(){const q=($('glq').value||'').toLowerCase().trim();let h='';
+ for(const[g,items]of GLOSS){const f=items.filter(([t,d])=>!q||t.toLowerCase().includes(q)||d.toLowerCase().includes(q));if(!f.length)continue;h+=`<div class="grp">${g}</div><dl>${f.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`}
+ $('glList').innerHTML=h||'<p class="sl">No term matches.</p>'}
+$('glq').addEventListener('input',drawGloss);
+
+/* ================= teaching module ================= */
+const BASE={plt:'uav',sens:'altth',dist:60,tilt:0,face:0,pos:0,lc:'field',S:1.52,hh:.6,lai:2.6,ws:.2,rdir:0,loc:0,date:'2026-07-15',clk:13,ta:33,rh:35,tab:'main',adist:60,eset:1,etar:.985};
+function applySetup(c){c={...BASE,...c};
+ pressSeg('lc',c.lc);$('r_hb').hidden=c.lc!=='tree';pressSeg('cm','lai');$('r_lai').hidden=false;$('r_cov').hidden=true;
+ for(const k of['S','hh','lai','ws','clk','ta','rh'])$(k).value=c[k];$('rdir').value=c.rdir;if(c.hb)$('hb').value=c.hb;
+ $('loc').value=c.loc;const l=LOCS[c.loc];$('lat').value=l[1];$('lon').value=l[2];$('date').value=c.date;setTz();
+ pressSeg('plt',c.plt);setPlatform();$('sens').value=c.sens;const sv=sensById(c.sens);if(sv.ci)$('ci').value=sv.ci;
+ $('dist').value=dToVal(c.dist,PLT[c.plt]);$('tilt').value=c.tilt;pressSeg('face',String(c.face));$('pos').value=c.pos;if(c.plt==='fixed'&&c.tilt)aimRow();
+ $('adist').value=Math.log10(c.adist);$('eset').value=c.eset;$('etar').value=c.etar;$('acor').checked=false;$('rcor').checked=false;$('allowHot').checked=false;
+ if(c.ps!=null)psi=c.ps;outs()}
+// live quantities used by the answers
+const live={
+ bias:()=>{const p=scene(),g=geom(p),s=sensorNow(),P_=PLT[segVal('plt')],d=valToD(+$('dist').value,P_),H=segVal('plt')==='uav'?d:p.hh+d,r=readFoot(p,g,s,H,+$('tilt').value,+segVal('face'),p.S/2+(+$('pos').value)*p.S,s.t==='cam'?'px':'all');return r?r.T-p.tc:NaN},
+ gsd:()=>{const s=sensorNow(),H=valToD(+$('dist').value,PLT.uav);return 2*H*Math.tan(s.hf/2*D)/s.nx},
+ apoLen:()=>{const s=sensorNow();return apogee(s,+$('tilt').value,valToD(+$('dist').value,PLT[segVal('plt')])).len},
+ both:()=>{const p=scene(),s=sensorNow(),hd=Math.atan(Math.sqrt(Math.tan(s.hf/2*D)**2+Math.tan(s.vf/2*D)**2))/D,P=planFly(p.F,{minEl:30,tol:35,hd,allowHot:false},false),x=P.segs.map(g=>[Math.max(g.a,12),Math.min(g.b,14)]).filter(v=>v[1]-v[0]>=.25);return x.length?x.map(v=>`${hhmm(p.F.toClk(v[0]))}–${hhmm(p.F.toClk(v[1]))}`).join(' or '):'No time suits both cameras'},
+ atm:()=>{const p=scene(),d=10**+$('adist').value,Lo=.985*B(p.tc)+.015*B(skyT(p.ta,p.rh)),tau=tauFlir(d,p.ta,p.rh);return Bi(tau*Lo+(1-tau)*B(p.ta))-p.tc}};
+const num=(v,u,dp=1)=>`${(v>=0&&u==='°C'?'+':'')}${v.toFixed(dp)} ${u}`;
+const LESSONS=[
+ {t:'Pick a sensor and read its footprint',tag:'Fixed on the ground · Apogee',set:{plt:'fixed',sens:'x11',dist:1,tilt:30,face:90},
+  steps:['Look at "Footprint on the canopy, Apogee method".','Note the length along the view.'],
+  q:'An SI-111 is 1 m above the canopy, tilted 30°. How long is its footprint along the view?',
+  mk:()=>{const L=live.apoLen();return[[fm(L),1],[fm(L/2),0],[fm(L*2),0]]},why:'With a 22° half-angle, the near edge is 1 m × tan(8°) and the far edge 1 m × tan(52°) from the point below the sensor, as in Apogee\'s calculator.'},
+ {t:'Mounting angle limit',tag:'Fixed on the ground · Apogee',set:{plt:'fixed',sens:'x11',dist:1,tilt:70,face:90},
+  steps:['Read the warnings under the footprint.'],q:'What does the tool tell you at 70°?',
+  mk:()=>[['The angle is above the 65° Apogee recommends for this sensor',1],['The sensor is below the crop top',0],['Nothing; 70° is fine for every Apogee sensor',0]],why:'The SI-111 is rated to 65° from vertical. Narrow sensors allow more: up to 82° for the SI-1HR.'},
+ {t:'Soil in view warms the reading',tag:'Fixed on the ground · young crop',set:{plt:'fixed',sens:'x11',dist:1,tilt:0,face:90,lai:.8,hh:.25},
+  steps:['Look at "bias vs leaf temperature" and "soil in view" at the top of the results.'],q:'Pointing straight down over a young crop, how far is the reading from the leaf temperature?',
+  mk:()=>{const b=live.bias();return[[num(b,'°C'),1],[num(b/4,'°C'),0],[num(-b/2,'°C'),0]]},why:'Most of the view is hot soil. Tilting across the rows, moving closer or choosing a narrower sensor reduces the bias.'},
+ {t:'Tilt across the rows',tag:'Fixed on the ground · tomato',set:{plt:'fixed',sens:'x11',dist:1,tilt:60,face:90},
+  steps:['Open the chart "Bias against mounting angle".','Follow the line for the current facing from 0° to 60°.'],q:'With north–south rows, a sensor facing east at 60° compared with straight down gives:',
+  mk:()=>{const b60=live.bias();$('tilt').value=0;aimRow();const b0=live.bias();$('tilt').value=60;aimRow();const sm=b60<b0;return[[sm?'A smaller warm bias, because the plants hide the soil between rows':'A larger warm bias, because more soil is in view',1],[sm?'A larger warm bias, because more soil is in view':'A smaller warm bias, because the plants hide the soil between rows',0],['The same bias; the angle does not matter',0]]},why:'At a steep angle across the rows the plants block the view of the soil between them. Moderate angles (30–45°) can still look into the gaps and see sunlit soil, so check the chart before choosing a mounting angle.'},
+ {t:'Distance on a ground robot',tag:'Ground robot · Apogee',set:{plt:'robot',sens:'x11',dist:.3,tilt:0},
+  steps:['Look at the chart "Bias against distance to the canopy".','Compare 0.3 m with 2 m over the row.'],q:'Over the row centre, which distance gives the smaller bias?',
+  mk:()=>{const b1=live.bias();$('dist').value=dToVal(2,PLT.robot);const b2=live.bias();$('dist').value=dToVal(.3,PLT.robot);return[[Math.abs(b1)<Math.abs(b2)?'0.3 m above the canopy':'2 m above the canopy',1],[Math.abs(b1)<Math.abs(b2)?'2 m above the canopy':'0.3 m above the canopy',0],['They are the same',0]]},why:'A larger distance widens the footprint so it takes in the soil between rows.'},
+ {t:'Thermal pixel size on a UAV',tag:'UAV · Altum thermal',set:{plt:'uav',sens:'altth',dist:60},
+  steps:['Read "pixel on the ground (nadir)".'],q:'How large is an Altum thermal pixel at 60 m?',
+  mk:()=>{const g=live.gsd();return[[fm(g),1],[fm(g/10),0],[fm(g*4),0]]},why:'Ground pixel = 2 × height × tan(57°/2) / 160 pixels. The Altum-PT thermal (320 px, 48°) gives pixels about 2.5 times smaller at the same height.'},
+ {t:'Why not fly multispectral at midday in July',tag:'UAV · when to fly',set:{plt:'uav',sens:'altms',dist:60,date:'2026-07-15'},
+  steps:['Read the decision box at the top of the results.','Look at the timeline colours.'],q:'Why does the tool avoid midday for multispectral mapping in July at Davis?',
+  mk:()=>[['The sun is high enough for the hotspot to fall inside each image',1],['Thermal contrast is too low at midday',0],['The pixels are too large at midday',0]],why:'With the sun within about 30° of vertical, the point opposite the sun lies inside the camera\'s view, and one part of each photo reads brighter.'},
+ {t:'One flight for both cameras',tag:'UAV · when to fly',set:{plt:'uav',sens:'altth',dist:60,date:'2026-04-15'},
+  steps:['Read the line "One flight for both cameras" in the decision box.'],q:'On 15 April at Davis, when can one Altum flight serve both thermal and multispectral?',
+  mk:()=>{const a=live.both();return[[a,1],['12:00–13:00',0],[a.startsWith('No')?'14:00–15:00':'No time suits both cameras',0]]},why:'Thermal works best from solar noon to about two hours after; multispectral needs the hotspot outside the image. The overlap of the two is the answer.'},
+ {t:'Repeat surveys',tag:'UAV · good practice',set:{plt:'uav',sens:'altms',dist:60,date:'2026-07-15',clk:9},
+  steps:['Look at "Band reflectance at nadir through the day".','Compare red at 9:00 and at 13:00.'],q:'Why fly repeat surveys at the same clock time?',
+  mk:()=>[['Reflectance of the same crop changes with sun height, so different times give different values',1],['The camera needs the same battery level',0],['Overlap only works at one time of day',0]],why:'At 9:00 red can be about half its noon value over the same canopy because of shadows.'},
+ {t:'Pixel size hides stress',tag:'Tab 2 · thermal bias from pixel size',set:{plt:'uav',sens:'altth',dist:60,ps:0,tab:'res'},
+  steps:['Look at the chart "Field statistics against pixel size".','Follow the line "watered pixel − leaf" from 0.25 m to 30 m.'],q:'As pixels grow from 0.25 m to 30 m, the watered-block pixels compared with the leaf temperature:',
+  mk:()=>[['Read warmer, because every pixel mixes leaves with hot soil',1],['Read cooler, because the air cools large pixels',0],['Stay the same',0]],why:'Large pixels average canopy and soil radiance; soil is much hotter than leaves at midday.'},
+ {t:'Air between sensor and crop',tag:'Tab 3 · thermal correction',set:{plt:'uav',sens:'altth',dist:120,adist:120,rh:80,ta:33,tab:'atm'},
+  steps:['Read "error" in the keys and the bar "Air in the path".'],q:'At 120 m in humid air, without correction, the reading of a canopy cooler than the air is:',
+  mk:()=>{const e=live.atm();return[[e>0?'Too warm: the air pulls it toward air temperature':'Too cool: the air pulls it toward sky temperature',1],[e>0?'Too cool: the air pulls it toward sky temperature':'Too warm: the air pulls it toward air temperature',0],['Correct; air has no effect at 120 m',0]]},why:'The air absorbs part of the canopy signal and adds its own emission at air temperature.'}];
+let lsnState=[],curLesson=null;
+function shuffle(a,seed){const r=rng(seed+3);return a.map(x=>[r(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1])}
+function drawLessons(){const done=lsnState.filter(x=>x&&x.ans!=null),right=done.filter(x=>x.ok).length;$('scTxt').textContent=`${right} correct, ${done.length} of ${LESSONS.length} answered`;
+ $('lessons').innerHTML=LESSONS.map((L,i)=>{const st=lsnState[i]||{};return`<div class="lsn ${st.ans!=null?'done':''}" data-i="${i}"><span class="tag">Lesson ${i+1} · ${L.tag}</span><h3>${L.t}</h3>
+  <ol>${['Press "Set it up" to load the settings.',...L.steps,'Come back and answer.'].map(t=>`<li>${t}</li>`).join('')}</ol>
+  <button class="chip" data-act="setup">${st.opts?'Set it up again':'Set it up'}</button>
+  ${st.opts?`<div class="q">${L.q}</div>${st.opts.map(([t,ok],j)=>`<button class="opt ${st.ans===j?(ok?'ok':'no'):''}" data-act="ans" data-j="${j}">${t}</button>`).join('')}${st.ans!=null?`<div class="fb"><b>${st.ok?'Right.':'Not quite.'}</b> ${L.why}</div>`:''}`:'<p class="sm sl" style="margin:6px 0 0">The question appears after you set it up.</p>'}</div>`}).join('')}
+$('lessons').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.lsn').dataset.i,L=LESSONS[i];
+ if(b.dataset.act==='setup'){applySetup(L.set);const opts=shuffle(L.mk(),i);lsnState[i]={opts};curLesson=i;$('backBtn').hidden=false;$('backBtn').textContent=`Back to lesson ${i+1}`;show(L.set.tab||'main');window.scrollTo(0,0)}
+ if(b.dataset.act==='ans'){const st=lsnState[i],j=+b.dataset.j;st.ans=j;st.ok=!!st.opts[j][1];drawLessons()}});
+$('backBtn').addEventListener('click',()=>{const i=curLesson;show('learn');$('backBtn').hidden=true;requestAnimationFrame(()=>document.querySelector(`.lsn[data-i="${i}"]`)?.scrollIntoView({block:'start'}))});
+window.CSL={applySetup,live,aimRow,pressSeg,$};
+$('scReset').addEventListener('click',()=>{lsnState=[];drawLessons()});
+
+/* ================= wiring ================= */
+let cur='main';const draw={main:()=>{drawMain();const P_=PLT[segVal('plt')],dIn=valToD(+$('dist').value,P_);slantNow=dIn/Math.cos(+$('tilt').value*D)},res:drawRes,atm:drawAtm,gloss:drawGloss,learn:drawLessons,light:drawLight};
+function show(t){cur=t;if(t==='learn'&&$('backBtn'))$('backBtn').hidden=true;document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section.tab').forEach(s=>s.hidden=s.id!=='t-'+t);try{localStorage.setItem('csl_tab',t)}catch(e){}requestAnimationFrame(()=>draw[t]())}
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)});
+let pend=0;const sched=()=>{if(pend)return;pend=requestAnimationFrame(()=>{pend=0;draw[cur]()})};
+function pressSeg(g,v){if(g==='face'){$('face').value=v;return}document.querySelectorAll(`.seg[data-g=${g}] .chip`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+document.addEventListener('click',e=>{const b=e.target.closest('.seg .chip');if(!b)return;const g=b.closest('.seg').dataset.g;pressSeg(g,b.dataset.v);
+ if(g==='plt')setPlatform();if(g==='lc'){$('r_hb').hidden=b.dataset.v!=='tree';if(b.dataset.v==='tree'){$('S').value=6;$('hh').value=4;$('hb').value=1.2;$('lai').value=2.5}else{$('S').value=1.52;$('hh').value=.6;$('lai').value=2.6}}
+ if(g==='cm'){$('r_lai').hidden=b.dataset.v!=='lai';$('r_cov').hidden=b.dataset.v!=='cov'}
+ if(g==='face'&&segVal('plt')==='fixed')aimRow();if(g==='ps')psi=b.dataset.v==='mine'?'mine':+b.dataset.v;outs();sched()});
+document.addEventListener('input',e=>{if(!e.target.matches('input,select'))return;if((e.target.id==='tilt'||e.target.id==='face')&&segVal('plt')==='fixed')aimRow();outs();sched()});
+document.addEventListener('change',e=>{if(e.target.id==='sens'){sensChanged();return}if(e.target.id==='loc'){const l=LOCS[+e.target.value];if(l[1]!=null){$('lat').value=l[1];$('lon').value=l[2];setTz()}}
+ if(e.target.id==='lat'||e.target.id==='lon')$('loc').value=LOCS.length-1;if(e.target.id==='date')setTz();outs();sched()});
+let lastW=0;const ro=new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w!==lastW){lastW=w;sched()}});ro.observe(document.body);
+$('r_hb').hidden=true;$('r_cov').hidden=true;setTz();setPlatform();outs();
+let t0='main';try{t0=localStorage.getItem('csl_tab')||'main'}catch(e){}show(draw[t0]?t0:'main');
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
